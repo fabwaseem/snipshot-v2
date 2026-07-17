@@ -913,7 +913,7 @@ export function EditorCanvas({ screenshot, stageRef }: EditorCanvasProps) {
                 <Text
                   text={watermarkText}
                   fontSize={watermarkSize}
-                  fontFamily="Outfit, sans-serif"
+                  fontFamily="Instrument Sans, sans-serif"
                   fontStyle="500"
                   fill="rgba(255,255,255,0.75)"
                   shadowColor="rgba(0,0,0,0.45)"
@@ -1189,7 +1189,7 @@ function AnnotationNode({
         fontSize={a.fontSize || 24}
         fill={a.fill || a.stroke}
         fontStyle={a.fontStyle || "normal"}
-        fontFamily="Outfit, sans-serif"
+        fontFamily="Instrument Sans, sans-serif"
         width={a.width}
         onDblClick={onEdit}
         onDblTap={onEdit}

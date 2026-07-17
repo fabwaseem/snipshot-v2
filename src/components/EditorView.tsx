@@ -3,10 +3,10 @@ import type Konva from "konva";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { save } from "@tauri-apps/plugin-dialog";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { AnnotationToolbar } from "@/components/AnnotationToolbar";
 import { EditorCanvas } from "@/components/EditorCanvas";
 import { ExportToolbar } from "@/components/ExportToolbar";
 import { SidePanel } from "@/components/SidePanel";
+// import { AnnotationToolbar } from "@/components/AnnotationToolbar";
 import { api } from "@/lib/api";
 import { stageToBase64 } from "@/lib/export";
 import { captureResultFromBlob } from "@/lib/import-image";
@@ -41,10 +41,7 @@ export function EditorView() {
 
   const handleImport = useCallback(
     (shot: CaptureResult) => {
-      const editor = useEditorStore.getState();
-      editor.clearAnnotations();
-      editor.setSelectedId(null);
-      editor.setActiveTool("select");
+      useEditorStore.getState().resetEditor();
       setScreenshot(shot);
       notify.success("Image imported");
     },
@@ -115,7 +112,6 @@ export function EditorView() {
           if (!stage) return;
           try {
             await api.copyImageClipboard(stageToBase64(stage));
-            notify.success("Copied to clipboard");
           } catch (err) {
             notify.error(String(err));
           }
@@ -191,11 +187,11 @@ export function EditorView() {
   if (!screenshot) return null;
 
   return (
-    <div className="flex h-full flex-col gap-2 p-3 pt-2">
-      <AnnotationToolbar />
-      <div className="flex min-h-0 flex-1 gap-2">
+    <div className="flex h-full flex-col gap-1.5 p-2 pt-1.5">
+      {/* <AnnotationToolbar /> */}
+      <div className="flex min-h-0 flex-1 gap-1.5">
         <SidePanel onImportImage={handleImport} />
-        <div className="glass min-h-0 flex-1 overflow-hidden p-2">
+        <div className="surface min-h-0 flex-1 overflow-hidden p-1.5">
           <EditorCanvas screenshot={screenshot} stageRef={stageRef} />
         </div>
       </div>

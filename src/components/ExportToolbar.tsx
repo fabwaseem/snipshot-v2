@@ -1,17 +1,26 @@
 import { useRef, useState } from "react";
 import type Konva from "konva";
-import { Copy, Download, Save, ArrowLeft, FolderOpen, Check } from "lucide-react";
+import {
+  Copy,
+  DownloadSimple,
+  FloppyDisk,
+  ArrowLeft,
+  FolderOpen,
+  Check,
+} from "@phosphor-icons/react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup } from "@/components/ui/segmented";
+import { Divider } from "@/components/ui/section";
 import { api } from "@/lib/api";
 import { stageToBase64 } from "@/lib/export";
 import { notify } from "@/lib/toast";
 import { useAppStore } from "@/stores/app";
 import { useEditorStore } from "@/stores/editor";
-import { calculateOutputDimensions, cn } from "@/lib/utils";
+import { calculateOutputDimensions } from "@/lib/utils";
 
-const SCALES = [1, 2, 3] as const;
+const SCALES = ["1", "2", "3"] as const;
 
 interface ExportToolbarProps {
   stageRef: React.RefObject<Konva.Stage | null>;
@@ -25,9 +34,10 @@ export function ExportToolbar({ stageRef }: ExportToolbarProps) {
   const padding = useEditorStore((s) => s.padding);
   const outputRatio = useEditorStore((s) => s.outputRatio);
   const customDimensions = useEditorStore((s) => s.customDimensions);
-  const [scale, setScale] = useState<(typeof SCALES)[number]>(1);
+  const [scaleKey, setScaleKey] = useState<(typeof SCALES)[number]>("1");
   const [saved, setSaved] = useState(false);
   const busy = useRef(false);
+  const scale = Number(scaleKey) as 1 | 2 | 3;
 
   const dims = screenshot
     ? calculateOutputDimensions(
@@ -53,63 +63,52 @@ export function ExportToolbar({ stageRef }: ExportToolbarProps) {
   }
 
   return (
-    <div className="glass flex flex-wrap items-center gap-2 px-3 py-2">
+    <div className="surface flex flex-wrap items-center gap-1.5 px-2 py-1">
       <Button
         variant="ghost"
         size="sm"
+        icon={ArrowLeft}
         onClick={() => {
           setScreenshot(null);
           setView("home");
         }}
       >
-        <ArrowLeft className="h-4 w-4" />
         New
       </Button>
 
-      <div className="h-6 w-px bg-[var(--color-border)]" />
+      <Divider className="mx-0.5 h-5 w-px self-center" />
 
       {dims && (
-        <span className="font-mono text-[11px] tabular-nums text-[var(--color-muted)]">
-          {dims.totalWidth * scale} × {dims.totalHeight * scale}px
+        <span className="font-mono text-[10px] tabular-nums text-[var(--color-faint)]">
+          {dims.totalWidth * scale} × {dims.totalHeight * scale}
         </span>
       )}
 
-      <div className="glass-inset ml-1 flex gap-0.5 p-0.5">
-        {SCALES.map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => setScale(s)}
-            className={cn(
-              "rounded-md px-2 py-1 text-[10px] font-semibold transition",
-              scale === s
-                ? "bg-white/10 text-[var(--color-fg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
-                : "text-[var(--color-muted)] hover:text-[var(--color-fg)]/80",
-            )}
-          >
-            {s}x
-          </button>
-        ))}
-      </div>
+      <ToggleGroup
+        value={scaleKey}
+        onChange={setScaleKey}
+        options={SCALES.map((s) => ({ id: s, label: `${s}×` }))}
+      />
 
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex items-center gap-1">
         <Button
           variant="secondary"
           size="sm"
-          title="Copy to clipboard (Ctrl+C)"
+          icon={Copy}
+          title="Copy (Ctrl+C)"
           onClick={() =>
             run(async (stage) => {
               await api.copyImageClipboard(stageToBase64(stage, { scale }));
-              notify.success("Copied to clipboard");
             })
           }
         >
-          <Copy className="h-3.5 w-3.5" />
           Copy
         </Button>
         <Button
           variant="secondary"
           size="sm"
+          icon={saved ? Check : FloppyDisk}
+          iconActive={saved}
           title="Quick save (Ctrl+S)"
           onClick={() =>
             run(async (stage) => {
@@ -130,16 +129,12 @@ export function ExportToolbar({ stageRef }: ExportToolbarProps) {
             })
           }
         >
-          {saved ? (
-            <Check className="h-3.5 w-3.5 text-emerald-400" />
-          ) : (
-            <Save className="h-3.5 w-3.5" />
-          )}
-          Quick save
+          Save
         </Button>
         <Button
           size="sm"
-          title="Export as… (Ctrl+Shift+S)"
+          icon={DownloadSimple}
+          title="Export (Ctrl+Shift+S)"
           onClick={() =>
             run(async (stage) => {
               const path = await save({
@@ -169,12 +164,12 @@ export function ExportToolbar({ stageRef }: ExportToolbarProps) {
             })
           }
         >
-          <Download className="h-3.5 w-3.5" />
           Export
         </Button>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
+          icon={FolderOpen}
           title="Open save folder"
           onClick={async () => {
             try {
@@ -185,9 +180,7 @@ export function ExportToolbar({ stageRef }: ExportToolbarProps) {
               notify.error(String(e));
             }
           }}
-        >
-          <FolderOpen className="h-4 w-4" />
-        </Button>
+        />
       </div>
     </div>
   );

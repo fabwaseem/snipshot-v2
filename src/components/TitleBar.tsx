@@ -1,12 +1,13 @@
 import {
+  Camera,
+  GearSix,
   Minus,
   Square,
   X,
-  Settings,
-  Camera,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Button } from "@/components/ui/button";
+import { PhIcon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 
 interface TitleBarProps {
@@ -20,48 +21,53 @@ export function TitleBar({ onSettings, className }: TitleBarProps) {
   return (
     <div
       className={cn(
-        "flex h-11 shrink-0 items-center justify-between border-b border-[var(--color-border)] px-3",
+        "flex h-9 shrink-0 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface)] px-2",
         className,
       )}
       data-tauri-drag-region
     >
-      <div className="flex items-center gap-2 pointer-events-none" data-tauri-drag-region>
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-          <Camera className="h-4 w-4" />
+      <div
+        className="pointer-events-none flex items-center gap-1.5"
+        data-tauri-drag-region
+      >
+        <div className="flex h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+          <PhIcon icon={Camera} active size={12} />
         </div>
-        <span className="text-sm font-semibold tracking-wide">Snipshot</span>
+        <span className="text-[12px] font-semibold tracking-tight">Snipshot</span>
       </div>
 
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-0.5">
         {onSettings && (
-          <Button variant="ghost" size="icon" onClick={onSettings} title="Settings">
-            <Settings className="h-4 w-4" />
-          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={onSettings}
+            title="Settings"
+            icon={GearSix}
+          />
         )}
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           onClick={() => win.minimize()}
           title="Minimize"
-        >
-          <Minus className="h-4 w-4" />
-        </Button>
+          icon={Minus}
+        />
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           onClick={() => win.toggleMaximize()}
           title="Maximize"
-        >
-          <Square className="h-3.5 w-3.5" />
-        </Button>
+          icon={Square}
+        />
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           onClick={() => win.hide()}
           title="Close to tray"
-        >
-          <X className="h-4 w-4" />
-        </Button>
+          icon={X}
+          className="hover:bg-[var(--color-danger)]/20 hover:text-[var(--color-danger)]"
+        />
       </div>
     </div>
   );

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Plus } from "lucide-react";
+import { CaretDown, Plus } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
+import { PhIcon } from "@/components/ui/icon";
+import { Section } from "@/components/ui/section";
 import { useEditorStore } from "@/stores/editor";
 import { useAppStore } from "@/stores/app";
 import { calculateOutputDimensions, cn } from "@/lib/utils";
@@ -13,7 +16,6 @@ interface FramePreset {
   platform?: string;
 }
 
-/** Standard aspect-ratio frames (no platform logo). */
 const STANDARD_FRAMES: FramePreset[] = [
   { name: "16:9", width: 1920, height: 1080, ratio: "16:9" },
   { name: "3:2", width: 1920, height: 1280, ratio: "3:2" },
@@ -103,10 +105,7 @@ function ratioCss(ratio: string): string {
   return `${w} / ${h}`;
 }
 
-function findMatchingPreset(
-  width: number,
-  height: number,
-): { label: string; ratio: string; platform?: string } | null {
+function findMatchingPreset(width: number, height: number) {
   for (const f of STANDARD_FRAMES) {
     if (f.width === width && f.height === height) {
       return { label: "default", ratio: f.ratio };
@@ -126,7 +125,7 @@ function FrameIcon({
   ratio,
   active,
   logo,
-  size = 40,
+  size = 36,
 }: {
   ratio: string;
   active?: boolean;
@@ -135,28 +134,27 @@ function FrameIcon({
 }) {
   const [aw, ah] = ratio.split(":").map(Number);
   const landscape = aw >= ah;
-  const box = size;
   return (
     <div
       className={cn(
-        "flex items-center justify-center rounded-md border transition-all",
+        "flex items-center justify-center rounded-[var(--radius-xs)] border transition-colors",
         active
-          ? "border-white/55 bg-white/10"
-          : "border-white/12 bg-white/[0.04] hover:border-white/25",
+          ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
+          : "border-[var(--color-border)] bg-[var(--color-inset)]",
       )}
-      style={{ width: box, height: box }}
+      style={{ width: size, height: size }}
     >
       <div
         className={cn(
-          "relative flex items-center justify-center overflow-hidden rounded-[3px]",
-          active ? "bg-white/20" : "bg-white/10",
+          "relative flex items-center justify-center overflow-hidden rounded-[1px]",
+          active ? "bg-white/25" : "bg-white/10",
         )}
         style={{
           aspectRatio: ratioCss(ratio),
-          width: landscape ? "78%" : undefined,
-          height: landscape ? undefined : "78%",
-          maxWidth: "78%",
-          maxHeight: "78%",
+          width: landscape ? "72%" : undefined,
+          height: landscape ? undefined : "72%",
+          maxWidth: "72%",
+          maxHeight: "72%",
         }}
       >
         {logo && (
@@ -182,7 +180,7 @@ export function FramePicker() {
   const [open, setOpen] = useState(false);
   const [w, setW] = useState("");
   const [h, setH] = useState("");
-  const [menuPos, setMenuPos] = useState({ top: 0, left: 0, width: 320 });
+  const [menuPos, setMenuPos] = useState({ top: 0, left: 0, width: 300 });
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -234,12 +232,12 @@ export function FramePicker() {
   useEffect(() => {
     if (!open || !buttonRef.current) return;
     const rect = buttonRef.current.getBoundingClientRect();
-    const width = 320;
+    const width = 300;
     let left = rect.left;
     if (left + width > window.innerWidth - 12) {
       left = Math.max(12, window.innerWidth - width - 12);
     }
-    setMenuPos({ top: rect.bottom + 6, left, width });
+    setMenuPos({ top: rect.bottom + 4, left, width });
   }, [open]);
 
   useEffect(() => {
@@ -270,14 +268,7 @@ export function FramePicker() {
     }
   }
 
-  function pickStandard(frame: FramePreset) {
-    setCustomDimensions({ width: frame.width, height: frame.height });
-    setW(String(frame.width));
-    setH(String(frame.height));
-    setOpen(false);
-  }
-
-  function pickPlatform(frame: FramePreset) {
+  function pick(frame: FramePreset) {
     setCustomDimensions({ width: frame.width, height: frame.height });
     setW(String(frame.width));
     setH(String(frame.height));
@@ -294,29 +285,26 @@ export function FramePicker() {
     customDimensions?.width === width && customDimensions?.height === height;
 
   return (
-    <div>
-      <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">
-        Size
-      </div>
-
+    <Section label="Size">
       <button
         ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="glass-chip flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition hover:bg-white/8"
+        className="surface-2 flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors hover:border-[var(--color-border-strong)]"
       >
-        <FrameIcon ratio={triggerRatio} active size={36} />
+        <FrameIcon ratio={triggerRatio} active size={28} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[12px] font-medium text-[var(--color-fg)]">
-            {triggerTitle}
-          </div>
-          <div className="font-mono text-[10px] text-[var(--color-muted)]">
+          <div className="truncate text-[12px] font-medium">{triggerTitle}</div>
+          <div className="font-mono text-[10px] text-[var(--color-faint)]">
             {dims.totalWidth} × {dims.totalHeight}
           </div>
         </div>
-        <ChevronDown
+        <PhIcon
+          icon={CaretDown}
+          active={open}
+          size={14}
           className={cn(
-            "h-4 w-4 shrink-0 text-[var(--color-muted)] transition-transform",
+            "text-[var(--color-muted)] transition-transform",
             open && "rotate-180",
           )}
         />
@@ -326,22 +314,21 @@ export function FramePicker() {
         createPortal(
           <div
             ref={menuRef}
-            className="glass-strong fixed z-[99999] overflow-hidden rounded-2xl"
+            className="surface fixed z-[99999] overflow-hidden shadow-xl"
             style={{
               top: menuPos.top,
               left: menuPos.left,
               width: menuPos.width,
-              maxHeight: "min(70vh, 560px)",
+              maxHeight: "min(70vh, 520px)",
             }}
           >
-            <div className="max-h-[min(70vh,560px)] overflow-y-auto">
-              {/* Custom size */}
+            <div className="max-h-[min(70vh,520px)] overflow-y-auto">
               <form
                 onSubmit={applyCustom}
-                className="relative flex items-center gap-1.5 border-b border-white/[0.08] p-2.5"
+                className="flex items-center gap-1 border-b border-[var(--color-border)] p-2"
               >
-                <label className="glass-inset flex h-9 flex-1 items-center gap-1.5 rounded-lg px-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                <label className="inset flex h-7 flex-1 items-center gap-1 px-1.5">
+                  <span className="text-[9px] font-semibold uppercase text-[var(--color-faint)]">
                     W
                   </span>
                   <input
@@ -351,11 +338,11 @@ export function FramePicker() {
                     value={w}
                     onChange={(e) => setW(e.target.value)}
                     placeholder="1920"
-                    className="no-spin w-full bg-transparent font-mono text-xs text-[var(--color-fg)] outline-none placeholder:text-[var(--color-muted)]/50"
+                    className="no-spin w-full bg-transparent font-mono text-[11px] outline-none"
                   />
                 </label>
-                <label className="glass-inset flex h-9 flex-1 items-center gap-1.5 rounded-lg px-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                <label className="inset flex h-7 flex-1 items-center gap-1 px-1.5">
+                  <span className="text-[9px] font-semibold uppercase text-[var(--color-faint)]">
                     H
                   </span>
                   <input
@@ -365,43 +352,30 @@ export function FramePicker() {
                     value={h}
                     onChange={(e) => setH(e.target.value)}
                     placeholder="1440"
-                    className="no-spin w-full bg-transparent font-mono text-xs text-[var(--color-fg)] outline-none placeholder:text-[var(--color-muted)]/50"
+                    className="no-spin w-full bg-transparent font-mono text-[11px] outline-none"
                   />
                 </label>
-                <button
-                  type="submit"
-                  disabled={!canSet}
-                  className={cn(
-                    "flex h-9 items-center gap-1 rounded-lg px-3 text-xs font-semibold transition",
-                    canSet
-                      ? "bg-[var(--color-accent)] text-[var(--color-accent-ink)] hover:brightness-110"
-                      : "bg-white/8 text-[var(--color-muted)] opacity-50",
-                  )}
-                >
-                  <Plus className="h-3.5 w-3.5" />
+                <Button type="submit" size="sm" disabled={!canSet} icon={Plus}>
                   Set
-                </button>
+                </Button>
               </form>
 
-              {/* Standard ratios */}
-              <section className="border-b border-white/[0.08] p-2.5">
-                <div className="grid grid-cols-3 gap-1.5">
+              <section className="border-b border-[var(--color-border)] p-2">
+                <div className="grid grid-cols-3 gap-1">
                   {STANDARD_FRAMES.map((frame) => {
                     const active = isActiveSize(frame.width, frame.height);
                     return (
                       <button
                         key={frame.ratio}
                         type="button"
-                        onClick={() => pickStandard(frame)}
-                        className="flex flex-col items-center gap-1.5 rounded-lg p-1.5 transition hover:bg-white/5"
+                        onClick={() => pick(frame)}
+                        className="flex flex-col items-center gap-1 rounded-[var(--radius-xs)] p-1 transition-colors hover:bg-white/5"
                       >
-                        <FrameIcon ratio={frame.ratio} active={active} size={52} />
+                        <FrameIcon ratio={frame.ratio} active={active} size={44} />
                         <span
                           className={cn(
                             "text-[10px] font-medium",
-                            active
-                              ? "text-[var(--color-fg)]"
-                              : "text-[var(--color-muted)]",
+                            active ? "text-[var(--color-fg)]" : "text-[var(--color-muted)]",
                           )}
                         >
                           {frame.ratio}
@@ -412,48 +386,45 @@ export function FramePicker() {
                 </div>
               </section>
 
-              {/* Platform presets */}
               {PLATFORM_GROUPS.map((group) => (
                 <section
                   key={group.id}
-                  className="border-b border-white/[0.08] p-2.5 last:border-b-0"
+                  className="border-b border-[var(--color-border)] p-2 last:border-b-0"
                 >
-                  <div className="mb-2 flex items-center gap-2">
+                  <div className="mb-1.5 flex items-center gap-1.5">
                     <img
                       src={group.icon}
                       alt=""
-                      className="h-4 w-4 object-contain"
+                      className="h-3.5 w-3.5 object-contain"
                       draggable={false}
                     />
-                    <h5 className="text-[11px] font-semibold capitalize tracking-wide text-[var(--color-fg)]/90">
+                    <h5 className="text-[10px] font-semibold capitalize text-[var(--color-muted)]">
                       {group.label}
                     </h5>
                   </div>
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-3 gap-1">
                     {group.frames.map((frame) => {
                       const active = isActiveSize(frame.width, frame.height);
                       return (
                         <button
                           key={`${group.id}-${frame.name}-${frame.width}x${frame.height}`}
                           type="button"
-                          onClick={() => pickPlatform(frame)}
-                          className="flex flex-col items-center gap-1 rounded-lg p-1.5 transition hover:bg-white/5"
+                          onClick={() => pick(frame)}
+                          className="flex flex-col items-center gap-0.5 rounded-[var(--radius-xs)] p-1 transition-colors hover:bg-white/5"
                           title={`${frame.width} × ${frame.height}`}
                         >
                           <FrameIcon
                             ratio={frame.ratio}
                             active={active}
                             logo={group.icon}
-                            size={52}
+                            size={44}
                           />
-                          <div className="min-w-0 text-center">
-                            <p className="truncate text-[10px] text-[var(--color-fg)]/85">
-                              {frame.name.replace(/ landscape$/, "")}
-                            </p>
-                            <p className="text-[9px] text-[var(--color-muted)]">
-                              {frame.ratio}
-                            </p>
-                          </div>
+                          <p className="truncate text-[9px] text-[var(--color-fg)]/80">
+                            {frame.name.replace(/ landscape$/, "")}
+                          </p>
+                          <p className="text-[8px] text-[var(--color-faint)]">
+                            {frame.ratio}
+                          </p>
                         </button>
                       );
                     })}
@@ -464,6 +435,6 @@ export function FramePicker() {
           </div>,
           document.body,
         )}
-    </div>
+    </Section>
   );
 }

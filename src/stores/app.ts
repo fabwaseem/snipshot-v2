@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 import {
   AppConfig,
   AppView,
@@ -24,45 +23,37 @@ interface AppState {
   updateStartup: (s: Partial<AppConfig["startup"]>) => void;
 }
 
-export const useAppStore = create<AppState>()(
-  persist(
-    (set) => ({
-      view: "home",
-      screenshot: null,
-      regionSource: null,
-      regionDisplay: null,
-      config: DEFAULT_CONFIG,
-      setView: (view) => set({ view }),
-      setScreenshot: (screenshot) =>
-        set({
-          screenshot,
-          view: screenshot ? "editor" : "home",
-        }),
-      setRegionSource: (regionSource, regionDisplay) =>
-        set({ regionSource, regionDisplay, view: "overlay" }),
-      setConfig: (patch) =>
-        set((s) => ({ config: { ...s.config, ...patch } })),
-      updateHotkeys: (hotkeys) =>
-        set((s) => ({ config: { ...s.config, hotkeys } })),
-      updateExport: (exportCfg) =>
-        set((s) => ({
-          config: { ...s.config, export: { ...s.config.export, ...exportCfg } },
-        })),
-      updateQuickSave: (qs) =>
-        set((s) => ({
-          config: {
-            ...s.config,
-            quickSave: { ...s.config.quickSave, ...qs },
-          },
-        })),
-      updateStartup: (startup) =>
-        set((s) => ({
-          config: { ...s.config, startup: { ...s.config.startup, ...startup } },
-        })),
+export const useAppStore = create<AppState>()((set) => ({
+  view: "home",
+  screenshot: null,
+  regionSource: null,
+  regionDisplay: null,
+  config: DEFAULT_CONFIG,
+  setView: (view) => set({ view }),
+  setScreenshot: (screenshot) =>
+    set({
+      screenshot,
+      view: screenshot ? "editor" : "home",
     }),
-    {
-      name: "snipshot-config",
-      partialize: (s) => ({ config: s.config }),
-    },
-  ),
-);
+  setRegionSource: (regionSource, regionDisplay) =>
+    set({ regionSource, regionDisplay, view: "overlay" }),
+  setConfig: (patch) =>
+    set((s) => ({ config: { ...s.config, ...patch } })),
+  updateHotkeys: (hotkeys) =>
+    set((s) => ({ config: { ...s.config, hotkeys } })),
+  updateExport: (exportCfg) =>
+    set((s) => ({
+      config: { ...s.config, export: { ...s.config.export, ...exportCfg } },
+    })),
+  updateQuickSave: (qs) =>
+    set((s) => ({
+      config: {
+        ...s.config,
+        quickSave: { ...s.config.quickSave, ...qs },
+      },
+    })),
+  updateStartup: (startup) =>
+    set((s) => ({
+      config: { ...s.config, startup: { ...s.config.startup, ...startup } },
+    })),
+}));

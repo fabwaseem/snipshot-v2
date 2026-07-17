@@ -1,24 +1,39 @@
 @import "tailwindcss";
 
+/*
+  Snipshot UI — dense product chrome.
+  Mood: precision capture bench — cool charcoal, amber selection light.
+  Strategy: restrained. Small radii, tight gaps, one accent.
+*/
+
 @theme {
-  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-  --color-bg: #0b0d12;
-  --color-bg-elevated: rgba(255, 138, 76, 0.06);
-  --color-bg-panel: rgba(17, 21, 29, 0.62);
-  --color-bg-inset: rgba(8, 10, 15, 0.55);
-  --color-border: rgba(255, 255, 255, 0.07);
-  --color-border-strong: rgba(255, 255, 255, 0.14);
-  --color-muted: #98a0ad;
-  --color-fg: #f4f1ec;
-  --color-accent: #ff8a4c;
-  --color-accent-2: #ffc496;
-  --color-accent-soft: rgba(255, 138, 76, 0.16);
-  --color-accent-ink: #1a0e08;
-  --color-danger: #ff6b7a;
-  --glass-blur: 28px;
-  --radius-glass: 14px;
+  --color-bg: oklch(0.11 0 0);
+  --color-surface: oklch(0.155 0.006 80);
+  --color-surface-2: oklch(0.185 0.008 80);
+  --color-inset: oklch(0.09 0 0);
+  --color-border: oklch(0.28 0.01 80 / 0.55);
+  --color-border-strong: oklch(0.4 0.02 80 / 0.7);
+  --color-fg: oklch(0.94 0.008 80);
+  --color-muted: oklch(0.62 0.015 80);
+  --color-faint: oklch(0.45 0.012 80);
+  --color-accent: oklch(0.72 0.155 72);
+  --color-accent-2: oklch(0.82 0.12 72);
+  --color-accent-soft: oklch(0.72 0.155 72 / 0.14);
+  --color-accent-ink: oklch(0.98 0.01 80);
+  --color-danger: oklch(0.68 0.18 22);
+  --color-success: oklch(0.72 0.14 155);
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  --space-panel: 10px;
+  --space-section: 12px;
+  --space-control: 6px;
 }
 
 * {
@@ -34,154 +49,128 @@ body,
 
 body {
   font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.4;
   color: var(--color-fg);
-  background:
-    radial-gradient(1100px 620px at 12% -12%, rgba(255, 138, 76, 0.14), transparent 55%),
-    radial-gradient(820px 480px at 96% 4%, rgba(255, 110, 64, 0.09), transparent 50%),
-    radial-gradient(700px 520px at 50% 112%, rgba(190, 74, 42, 0.11), transparent 48%),
-    linear-gradient(180deg, #12161f 0%, #0b0d12 100%);
+  background: var(--color-bg);
   overflow: hidden;
   user-select: none;
+  -webkit-font-smoothing: antialiased;
 }
 
 #root {
   overflow: hidden;
 }
 
-/* Transparent window-pick overlay: the OS window is transparent, so nothing
-   may paint a background. */
 html.overlay-transparent,
 html.overlay-transparent body,
 html.overlay-transparent #root {
   background: transparent !important;
 }
 
-/* ---------- Liquid glass surfaces ---------- */
+/* ---------- Surfaces ---------- */
 
-.glass {
-  position: relative;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 42%),
-    var(--color-bg-panel);
+.surface {
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
-  backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
-  border-radius: var(--radius-glass);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    0 10px 34px -14px rgba(0, 0, 0, 0.65);
+  border-radius: var(--radius-md);
 }
 
-.glass-chip {
-  background: rgba(255, 255, 255, 0.045);
+.surface-2 {
+  background: var(--color-surface-2);
   border: 1px solid var(--color-border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-sm);
 }
 
-.glass-strong {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 46%),
-    rgba(14, 18, 26, 0.9);
-  border: 1px solid var(--color-border-strong);
-  backdrop-filter: blur(32px) saturate(1.4);
-  -webkit-backdrop-filter: blur(32px) saturate(1.4);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 22px 60px -18px rgba(0, 0, 0, 0.75);
+.inset {
+  background: var(--color-inset);
+  border: 1px solid oklch(1 0 0 / 0.04);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 1px 2px oklch(0 0 0 / 0.35);
 }
 
-/* Recessed wells inside glass panels (slider tracks, segmented controls) */
-.glass-inset {
-  background: var(--color-bg-inset);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: inset 0 1.5px 5px rgba(0, 0, 0, 0.45);
-  border-radius: 10px;
-}
+/* ---------- Range ---------- */
 
-/* ---------- Range sliders (liquid) ---------- */
-
-input[type="range"].liquid-range {
+input[type="range"].ui-range {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 22px;
+  height: 18px;
   background: transparent;
   cursor: pointer;
 }
-input[type="range"].liquid-range::-webkit-slider-runnable-track {
-  height: 6px;
+input[type="range"].ui-range::-webkit-slider-runnable-track {
+  height: 3px;
   border-radius: 999px;
-  background:
-    linear-gradient(
-      to right,
-      var(--color-accent) 0%,
-      var(--color-accent) var(--fill, 50%),
-      rgba(255, 255, 255, 0.09) var(--fill, 50%),
-      rgba(255, 255, 255, 0.09) 100%
-    );
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(
+    to right,
+    var(--color-accent) 0%,
+    var(--color-accent) var(--fill, 50%),
+    oklch(1 0 0 / 0.1) var(--fill, 50%),
+    oklch(1 0 0 / 0.1) 100%
+  );
 }
-input[type="range"].liquid-range::-webkit-slider-thumb {
+input[type="range"].ui-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   margin-top: -5px;
-  height: 16px;
-  width: 16px;
+  height: 12px;
+  width: 12px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #ffffff, #d8dbe2);
-  border: 1px solid rgba(0, 0, 0, 0.35);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 2px 6px rgba(0, 0, 0, 0.5);
-  transition: transform 120ms ease;
+  background: var(--color-fg);
+  border: 1px solid oklch(0 0 0 / 0.4);
+  box-shadow: 0 1px 3px oklch(0 0 0 / 0.5);
 }
-input[type="range"].liquid-range:hover::-webkit-slider-thumb {
-  transform: scale(1.1);
+input[type="range"].ui-range:hover::-webkit-slider-thumb {
+  background: white;
 }
-input[type="range"].liquid-range:focus-visible {
+input[type="range"].ui-range:focus-visible {
   outline: none;
 }
-input[type="range"].liquid-range:focus-visible::-webkit-slider-thumb {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 0 0 3px var(--color-accent-soft),
-    0 2px 6px rgba(0, 0, 0, 0.5);
+input[type="range"].ui-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-accent);
 }
 
-/* ---------- Transparent checkerboard ---------- */
+/* ---------- Checkerboard ---------- */
 
 .checkerboard {
   background-image:
-    linear-gradient(45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.07) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.07) 75%);
-  background-size: 16px 16px;
-  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    linear-gradient(45deg, oklch(1 0 0 / 0.06) 25%, transparent 25%),
+    linear-gradient(-45deg, oklch(1 0 0 / 0.06) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, oklch(1 0 0 / 0.06) 75%),
+    linear-gradient(-45deg, transparent 75%, oklch(1 0 0 / 0.06) 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
 }
 
 /* ---------- Scrollbars ---------- */
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 196, 150, 0.18);
+  background: oklch(1 0 0 / 0.12);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 196, 150, 0.32);
+  background: oklch(1 0 0 / 0.2);
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 
-/* Number inputs without spin buttons */
 input[type="number"].no-spin::-webkit-outer-spin-button,
 input[type="number"].no-spin::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

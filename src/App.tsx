@@ -46,7 +46,6 @@ function parseOverlayBoot(): OverlayBoot {
 
 export default function App() {
   const view = useAppStore((s) => s.view);
-  const setView = useAppStore((s) => s.setView);
   const setScreenshot = useAppStore((s) => s.setScreenshot);
   const config = useAppStore((s) => s.config);
   const updateQuickSave = useAppStore((s) => s.updateQuickSave);
@@ -86,16 +85,23 @@ export default function App() {
     try {
       const shot = await importImageFromDialog();
       if (!shot) return;
-      const editor = useEditorStore.getState();
-      editor.clearAnnotations();
-      editor.setSelectedId(null);
-      editor.setActiveTool("select");
+      useEditorStore.getState().resetEditor();
       setScreenshot(shot);
       notify.success("Image imported");
     } catch (e) {
       notify.error(e instanceof Error ? e.message : String(e));
     }
   }, [setScreenshot]);
+
+  // Drop any previously persisted settings from older builds.
+  useEffect(() => {
+    try {
+      localStorage.removeItem("snipshot-config");
+      localStorage.removeItem("snipshot-editor");
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   // Ctrl+O opens an image anywhere in the app.
   useEffect(() => {
@@ -111,18 +117,19 @@ export default function App() {
   }, [importImage, overlayBoot]);
 
   useEffect(() => {
-    let unlisten: (() => void)[] = [];
+    if (overlayBoot) {
+      setReady(true);
+      return;
+    }
+
+    let cancelled = false;
+    const unlisten: (() => void)[] = [];
 
     (async () => {
-      if (overlayBoot) {
-        setReady(true);
-        return;
-      }
-
       if (!config.quickSave.folder) {
         try {
           const folder = await api.defaultSaveFolder();
-          updateQuickSave({ folder });
+          if (!cancelled) updateQuickSave({ folder });
         } catch {
           /* ignore */
         }
@@ -134,47 +141,49 @@ export default function App() {
         console.warn("Hotkey registration failed", e);
       }
 
-      unlisten.push(
-        await listen("hotkey:fullscreen", () => {
-          void startFullscreenOverlays();
-        }),
-      );
-      unlisten.push(
-        await listen("hotkey:region", () => {
-          void startRegionOverlays();
-        }),
-      );
-      unlisten.push(
-        await listen("hotkey:window", () => {
-          void startWindowOverlays();
-        }),
-      );
-      unlisten.push(
-        await listen<CaptureResult>("capture-ready", (e) => {
-          resetEditor();
-          setScreenshot(e.payload);
-          if (useAppStore.getState().config.export.autoCopyToClipboard) {
-            api
-              .copyImageClipboard(e.payload.data)
-              .then(() => notify.success("Captured — copied to clipboard"))
-              .catch(() => notify.success("Captured"));
-          } else {
-            notify.success("Captured");
-          }
-        }),
-      );
+      if (cancelled) return;
 
+      const onHotkeyFullscreen = await listen("hotkey:fullscreen", () => {
+        void startFullscreenOverlays();
+      });
+      const onHotkeyRegion = await listen("hotkey:region", () => {
+        void startRegionOverlays();
+      });
+      const onHotkeyWindow = await listen("hotkey:window", () => {
+        void startWindowOverlays();
+      });
+      const onCaptureReady = await listen<CaptureResult>("capture-ready", (e) => {
+        if (cancelled) return;
+        resetEditor();
+        setScreenshot(e.payload);
+        // Auto-copy silently — no clipboard toast.
+        if (useAppStore.getState().config.export.autoCopyToClipboard) {
+          void api.copyImageClipboard(e.payload.data).catch(() => undefined);
+        }
+        notify.success("Captured", "capture-ready");
+      });
+
+      if (cancelled) {
+        onHotkeyFullscreen();
+        onHotkeyRegion();
+        onHotkeyWindow();
+        onCaptureReady();
+        return;
+      }
+      unlisten.push(onHotkeyFullscreen, onHotkeyRegion, onHotkeyWindow, onCaptureReady);
       setReady(true);
     })();
 
-    return () => unlisten.forEach((u) => u());
+    return () => {
+      cancelled = true;
+      unlisten.forEach((u) => u());
+    };
   }, [
     config.hotkeys,
     config.quickSave.folder,
     overlayBoot,
     resetEditor,
     setScreenshot,
-    setView,
     startFullscreenOverlays,
     startRegionOverlays,
     startWindowOverlays,
@@ -182,7 +191,7 @@ export default function App() {
   ]);
 
   if (!ready) {
-    return <div className="h-full w-full bg-[#0a0c10]" />;
+    return <div className="h-full w-full bg-[var(--color-bg)]" />;
   }
 
   if (overlayBoot) {

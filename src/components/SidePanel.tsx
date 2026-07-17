@@ -1,18 +1,24 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
+  DiceFive,
   Eye,
-  EyeOff,
-  ImagePlus,
-  Sparkles,
-  Type as TypeIcon,
-  Upload,
+  EyeSlash,
+  ImageSquare,
+  TextT,
+  UploadSimple,
   Waves,
-} from "lucide-react";
-import { LiquidSlider } from "@/components/ui/slider";
+} from "@phosphor-icons/react";
 import { FramePicker } from "@/components/FramePicker";
+import { Button } from "@/components/ui/button";
+import { PhIcon } from "@/components/ui/icon";
+import {
+  ChoiceTile,
+  Field,
+  Section,
+  SwatchGrid,
+} from "@/components/ui/section";
+import { Segmented, ToggleGroup } from "@/components/ui/segmented";
+import { Slider } from "@/components/ui/slider";
 import { useEditorStore } from "@/stores/editor";
 import { useAppStore } from "@/stores/app";
 import { importImageFromDialog } from "@/lib/import-image";
@@ -26,9 +32,11 @@ import {
   type BackgroundType,
 } from "@/lib/background";
 import {
-  buildMagicBackgrounds,
-  buildMagicPresets,
-  useMagicPalette,
+  buildMatchedBackgrounds,
+  generateSurpriseLook,
+  lookFingerprint,
+  useImagePalette,
+  type SurpriseLook,
 } from "@/lib/magic";
 import { calculateOutputDimensions, cn, dataUrlFromCapture } from "@/lib/utils";
 import type {
@@ -38,175 +46,80 @@ import type {
   ShadowMode,
 } from "@/types";
 
-// ---------- Small building blocks ----------
+const RECENT_LIMIT = 40;
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">
-      {children}
-    </div>
-  );
+function applySurpriseLook(look: SurpriseLook) {
+  const s = useEditorStore.getState();
+  s.setBackgroundColor(look.background);
+  s.setPadding(look.padding);
+  s.setCornerRadius(look.cornerRadius);
+  s.setFrameRoundness(look.frameRoundness);
+  s.setShadowSize(look.shadowSize);
+  s.setMockupStyle(look.mockupStyle);
+  s.setShadowMode(look.shadowMode);
+  s.setShadowOpacity(look.shadowOpacity);
+  s.setLightPos(look.lightPos);
+  s.setNoiseOpacity(look.noiseOpacity);
+  s.setScene(look.scene);
+  s.setWatermarkEnabled(look.watermarkEnabled);
 }
 
-function Segmented<T extends string>({
-  value,
-  options,
-  onChange,
-  columns,
-}: {
-  value: T;
-  options: { id: T; label: string; icon?: React.ReactNode }[];
-  onChange: (v: T) => void;
-  columns?: number;
-}) {
-  return (
-    <div
-      className="glass-inset grid gap-1 p-1"
-      style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, 1fr)` }}
-    >
-      {options.map((o) => {
-        const active = o.id === value;
-        return (
-          <button
-            key={o.id}
-            type="button"
-            onClick={() => onChange(o.id)}
-            className={cn(
-              "flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-[8px] px-1 py-2 transition-all duration-150",
-              active
-                ? "bg-white/10 text-[var(--color-fg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
-                : "text-[var(--color-muted)] hover:bg-white/5 hover:text-[var(--color-fg)]/80",
-            )}
-          >
-            {o.icon}
-            <span className="text-[9px] uppercase tracking-[0.12em]">{o.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function SwatchGrid({
-  items,
-  isSelected,
-  onSelect,
-  renderStyle,
-}: {
-  items: string[];
-  isSelected: (item: string) => boolean;
-  onSelect: (item: string) => void;
-  renderStyle: (item: string) => React.CSSProperties;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const visible = expanded ? items : items.slice(0, 7);
-  const hasMore = items.length > 7;
-  return (
-    <div className="grid grid-cols-4 gap-1.5">
-      {visible.map((item, i) => (
-        <button
-          key={i}
-          type="button"
-          onClick={() => onSelect(item)}
-          className={cn(
-            "aspect-square rounded-lg border border-white/10 bg-cover bg-center transition-transform duration-150 hover:scale-105",
-            isSelected(item) &&
-              "ring-2 ring-[var(--color-accent)] ring-offset-1 ring-offset-[#0b0d12]",
-          )}
-          style={renderStyle(item)}
-        />
-      ))}
-      {hasMore && (
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          className="glass-chip flex aspect-square items-center justify-center rounded-lg text-[var(--color-muted)] transition hover:text-[var(--color-fg)]"
-          title={expanded ? "Show less" : `+${items.length - 7} more`}
-        >
-          <ChevronDown
-            className={cn("h-4 w-4 transition-transform", expanded && "rotate-180")}
-          />
-        </button>
-      )}
-    </div>
-  );
-}
-
-// ---------- Magic preset panel ----------
-
-function MagicPresetPanel() {
+function SurpriseMeButton() {
   const screenshot = useAppStore((s) => s.screenshot);
-  const palette = useMagicPalette(screenshot);
-  const presets = useMemo(() => buildMagicPresets(palette), [palette]);
-  const [idx, setIdx] = useState(-1);
+  const palette = useImagePalette(screenshot);
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  const seedRef = useRef(Math.floor(Math.random() * 1e9));
+  const recentRef = useRef<string[]>([]);
+  const preview = useEditorStore((s) => s.backgroundColor);
 
-  const setBackgroundColor = useEditorStore((s) => s.setBackgroundColor);
-  const setPadding = useEditorStore((s) => s.setPadding);
-  const setCornerRadius = useEditorStore((s) => s.setCornerRadius);
-  const setMockupStyle = useEditorStore((s) => s.setMockupStyle);
-  const setShadowMode = useEditorStore((s) => s.setShadowMode);
-  const setShadowOpacity = useEditorStore((s) => s.setShadowOpacity);
+  // Palette arrives async after capture — unlock once we have colors.
+  useEffect(() => {
+    setReady(palette.length > 0);
+  }, [palette]);
 
-  function apply(i: number) {
-    const p = presets[i];
-    if (!p) return;
-    setIdx(i);
-    setBackgroundColor(p.background);
-    setPadding(p.padding);
-    setCornerRadius(p.cornerRadius);
-    setMockupStyle(p.mockupStyle);
-    setShadowMode(p.shadowMode);
-    setShadowOpacity(p.shadowOpacity);
+  function surprise() {
+    if (!palette.length) return;
+    setBusy(true);
+    seedRef.current = (seedRef.current + 1) >>> 0;
+    // Mix time so rapid clicks never collide even at wraparound.
+    const seed =
+      (seedRef.current * 2654435761 + (Date.now() & 0xffff)) >>> 0;
+    const look = generateSurpriseLook(palette, seed, recentRef.current);
+    const fp = lookFingerprint(look);
+    recentRef.current = [fp, ...recentRef.current].slice(0, RECENT_LIMIT);
+    applySurpriseLook(look);
+    requestAnimationFrame(() => setBusy(false));
   }
 
-  const current = idx >= 0 ? presets[idx] : null;
-  const disabled = presets.length === 0;
-
   return (
-    <div className="glass-inset p-3">
-      <div className="flex items-center gap-2.5">
-        <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10"
-          style={current ? { background: current.background } : undefined}
-        >
-          {!current && <Sparkles className="h-4 w-4 text-[#f94a73]" />}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-xs font-semibold text-[var(--color-fg)]">
-            {current ? current.name : "Magic Preset"}
-          </div>
-          <div className="text-[10px] text-[var(--color-muted)]">
-            {disabled ? "Analyzing colors…" : "Styles from your screenshot"}
-          </div>
-        </div>
-        <div className="flex gap-1">
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => apply(idx <= 0 ? presets.length - 1 : idx - 1)}
-            className="glass-chip flex h-7 w-7 items-center justify-center rounded-lg text-[var(--color-muted)] transition hover:text-[var(--color-fg)] disabled:opacity-40"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => apply((idx + 1) % presets.length)}
-            className="glass-chip flex h-7 w-7 items-center justify-center rounded-lg text-[var(--color-muted)] transition hover:text-[var(--color-fg)] disabled:opacity-40"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-      <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/8">
-        <div
-          className="h-full rounded-full bg-gradient-to-r from-[#f94a73] via-[#fb7a53] to-[#c893e1] transition-all duration-300"
-          style={{
-            width: presets.length ? `${((idx + 1) / presets.length) * 100}%` : 0,
-          }}
+    <Button
+      variant="secondary"
+      className="h-9 w-full justify-start gap-2.5 px-2"
+      disabled={!ready || busy}
+      onClick={surprise}
+      title="Generate a new look from your screenshot colors"
+    >
+      <span
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-xs)] border border-[var(--color-border)]"
+        style={{ background: preview }}
+      >
+        <PhIcon
+          icon={DiceFive}
+          active
+          size={14}
+          className="text-[var(--color-accent-ink)] drop-shadow-[0_0_2px_rgba(0,0,0,0.6)]"
         />
-      </div>
-    </div>
+      </span>
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block text-[12px] font-semibold text-[var(--color-fg)]">
+          Surprise me
+        </span>
+        <span className="block text-[10px] font-normal text-[var(--color-muted)]">
+          {ready ? "New look from your colors" : "Reading colors…"}
+        </span>
+      </span>
+    </Button>
   );
 }
 
@@ -278,31 +191,20 @@ function StyleGrid() {
   const mockupStyle = useEditorStore((s) => s.mockupStyle);
   const setMockupStyle = useEditorStore((s) => s.setMockupStyle);
   return (
-    <div>
-      <SectionLabel>Style</SectionLabel>
-      <div className="grid grid-cols-3 gap-1.5">
+    <Section label="Style">
+      <div className="grid grid-cols-3 gap-1">
         {MOCKUP_STYLES.map((s) => (
-          <button
+          <ChoiceTile
             key={s.id}
-            type="button"
+            active={mockupStyle === s.id}
+            label={s.label}
             onClick={() => setMockupStyle(s.id)}
-            className={cn(
-              "group overflow-hidden rounded-lg border border-white/10 text-left transition",
-              mockupStyle === s.id
-                ? "ring-2 ring-[var(--color-accent)] ring-offset-1 ring-offset-[#0b0d12]"
-                : "hover:border-white/25",
-            )}
           >
-            <div className="relative aspect-[4/3] bg-gradient-to-br from-[#232838] to-[#12151f]">
-              <StylePreview id={s.id} />
-            </div>
-            <div className="truncate px-1.5 py-1 text-center text-[9px] text-[var(--color-muted)] group-hover:text-[var(--color-fg)]/80">
-              {s.label}
-            </div>
-          </button>
+            <StylePreview id={s.id} />
+          </ChoiceTile>
         ))}
       </div>
-    </div>
+    </Section>
   );
 }
 
@@ -320,33 +222,53 @@ function BorderPresets() {
     { label: "Round", value: Math.round(minDim * 0.1), d: "M5 19 A14 14 0 0 1 19 5" },
   ];
 
+  const activePreset = presets.find((p) => Math.abs(cornerRadius - p.value) < 1);
+
   return (
-    <div>
-      <SectionLabel>Border</SectionLabel>
-      <Segmented
-        value={String(presets.find((p) => Math.abs(cornerRadius - p.value) < 1)?.value ?? "custom")}
-        options={presets.map((p) => ({
-          id: String(p.value),
-          label: p.label,
-          icon: (
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d={p.d} />
-            </svg>
-          ),
-        }))}
-        onChange={(v) => setCornerRadius(Number(v))}
-      />
-      <div className="mt-3">
-        <LiquidSlider
-          label="Radius"
-          value={cornerRadius}
-          min={0}
-          max={Math.max(200, Math.round(minDim * 0.12))}
-          unit="px"
-          onChange={setCornerRadius}
-        />
+    <Section label="Border">
+      <div className="inset grid grid-cols-3 gap-0.5 p-0.5">
+        {presets.map((p) => {
+          const active = activePreset?.value === p.value;
+          return (
+            <button
+              key={p.value}
+              type="button"
+              onClick={() => setCornerRadius(p.value)}
+              className={cn(
+                "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-xs)] transition-colors duration-100",
+                active
+                  ? "bg-[var(--color-surface-2)] text-[var(--color-fg)]"
+                  : "text-[var(--color-muted)] hover:bg-white/4 hover:text-[var(--color-fg)]",
+              )}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <path d={p.d} />
+              </svg>
+              <span className="text-[9px] font-medium uppercase tracking-[0.1em]">
+                {p.label}
+              </span>
+            </button>
+          );
+        })}
       </div>
-    </div>
+      <Slider
+        label="Radius"
+        value={cornerRadius}
+        min={0}
+        max={Math.max(200, Math.round(minDim * 0.12))}
+        unit="px"
+        onChange={setCornerRadius}
+        compact
+      />
+    </Section>
   );
 }
 
@@ -391,7 +313,7 @@ function LightPad() {
     <div className="flex justify-center pt-1">
       <div
         ref={padRef}
-        className="glass-inset relative cursor-crosshair touch-none rounded-xl"
+        className="inset relative cursor-crosshair touch-none rounded-[var(--radius-sm)]"
         style={{ width: SIZE, height: SIZE }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -401,11 +323,10 @@ function LightPad() {
           if (e.buttons & 1) move(e.clientX, e.clientY);
         }}
       >
-        {/* Crosshair guides */}
-        <div className="pointer-events-none absolute left-1/2 top-0 h-full w-px bg-white/8" />
-        <div className="pointer-events-none absolute left-0 top-1/2 h-px w-full bg-white/8" />
+        <div className="pointer-events-none absolute left-1/2 top-0 h-full w-px bg-[var(--color-border)]" />
+        <div className="pointer-events-none absolute left-0 top-1/2 h-px w-full bg-[var(--color-border)]" />
         <div
-          className="pointer-events-none absolute rounded-full border border-white/40 bg-gradient-to-b from-white/70 to-white/30 shadow-[0_2px_6px_rgba(0,0,0,0.5)]"
+          className="pointer-events-none absolute rounded-full border border-[var(--color-border-strong)] bg-gradient-to-b from-white/70 to-white/30 shadow-[0_2px_6px_rgba(0,0,0,0.5)]"
           style={{
             width: HANDLE,
             height: HANDLE,
@@ -427,53 +348,47 @@ function ShadowSection() {
   const setShadowSize = useEditorStore((s) => s.setShadowSize);
 
   return (
-    <div>
-      <SectionLabel>Shadow</SectionLabel>
-      <div className="grid grid-cols-4 gap-1.5">
+    <Section label="Shadow">
+      <div className="grid grid-cols-4 gap-1">
         {SHADOW_MODES.map((m) => (
-          <button
+          <ChoiceTile
             key={m.id}
-            type="button"
+            active={shadowMode === m.id}
+            label={m.label}
+            aspect="1/1"
             onClick={() => setShadowMode(m.id)}
-            className={cn(
-              "group overflow-hidden rounded-lg border border-white/10 transition",
-              shadowMode === m.id
-                ? "ring-2 ring-[var(--color-accent)] ring-offset-1 ring-offset-[#0b0d12]"
-                : "hover:border-white/25",
-            )}
           >
-            <div className="relative flex aspect-square items-center justify-center bg-gradient-to-br from-[#2b3040] to-[#161a26]">
+            <div className="flex h-full items-center justify-center bg-gradient-to-br from-[#2b3040] to-[#161a26]">
               <div
                 className="h-[42%] w-[52%] rounded-[3px] bg-gradient-to-br from-slate-200 to-slate-400"
                 style={m.preview}
               />
             </div>
-            <div className="truncate px-1 py-1 text-center text-[9px] text-[var(--color-muted)] group-hover:text-[var(--color-fg)]/80">
-              {m.label}
-            </div>
-          </button>
+          </ChoiceTile>
         ))}
       </div>
       {shadowMode !== "none" && (
-        <div className="mt-3 space-y-3">
-          <LiquidSlider
+        <div className="space-y-2.5">
+          <Slider
             label="Opacity"
             value={shadowOpacity}
             min={0}
             max={100}
             unit="%"
             onChange={setShadowOpacity}
+            compact
           />
-          <LiquidSlider
+          <Slider
             label="Size"
             value={shadowSize}
             min={0}
             max={100}
             onChange={setShadowSize}
+            compact
           />
           {shadowMode === "adaptive" && (
             <div>
-              <div className="mb-1 text-center text-[10px] uppercase tracking-[0.14em] text-[var(--color-muted)]">
+              <div className="mb-1 text-center text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--color-faint)]">
                 Adjust light
               </div>
               <LightPad />
@@ -481,7 +396,7 @@ function ShadowSection() {
           )}
         </div>
       )}
-    </div>
+    </Section>
   );
 }
 
@@ -491,43 +406,37 @@ function VisibilitySection() {
   const hideMockup = useEditorStore((s) => s.hideMockup);
   const setHideMockup = useEditorStore((s) => s.setHideMockup);
   return (
-    <div>
-      <SectionLabel>Visibility</SectionLabel>
-      <button
-        type="button"
+    <Section label="Visibility">
+      <Button
+        variant={hideMockup ? "soft" : "secondary"}
+        className="w-full"
+        icon={hideMockup ? Eye : EyeSlash}
+        iconActive={hideMockup}
         onClick={() => setHideMockup(!hideMockup)}
-        className={cn(
-          "glass-chip flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-medium transition",
-          hideMockup
-            ? "text-[var(--color-accent)]"
-            : "text-[var(--color-muted)] hover:text-[var(--color-fg)]",
-        )}
       >
-        {hideMockup ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
         {hideMockup ? "Show Mockup" : "Hide Mockup"}
-      </button>
-    </div>
+      </Button>
+    </Section>
   );
 }
 
 function DetailsSection() {
   const screenshot = useAppStore((s) => s.screenshot);
   return (
-    <div>
-      <SectionLabel>Details</SectionLabel>
-      <div className="glass-inset space-y-1.5 p-3 text-[11px]">
+    <Section label="Details">
+      <div className="inset space-y-1 p-2.5 text-[11px]">
         <div className="flex items-center justify-between">
           <span className="text-[var(--color-muted)]">Device</span>
-          <span className="text-[var(--color-fg)]/85">Screenshot</span>
+          <span className="text-[var(--color-fg)]">Screenshot</span>
         </div>
         <div className="flex items-center justify-between">
           <span className="text-[var(--color-muted)]">Screen pixels</span>
-          <span className="font-mono text-[var(--color-fg)]/85">
+          <span className="font-mono text-[var(--color-fg)]">
             {screenshot ? `${screenshot.width} × ${screenshot.height}` : "—"}
           </span>
         </div>
       </div>
-    </div>
+    </Section>
   );
 }
 
@@ -544,58 +453,46 @@ function EffectsSection() {
   const noiseOn = noiseOpacity > 0;
 
   return (
-    <div>
-      <SectionLabel>Effects &amp; Watermark</SectionLabel>
-      <div className="grid grid-cols-2 gap-1.5">
-        <button
-          type="button"
+    <Section label="Effects & Watermark">
+      <div className="grid grid-cols-2 gap-1">
+        <Button
+          variant={noiseOn ? "soft" : "secondary"}
+          className="h-auto flex-col gap-1 py-2"
+          icon={Waves}
+          iconActive={noiseOn}
           onClick={() => setNoiseOpacity(noiseOn ? 0 : 25)}
-          className={cn(
-            "glass-chip flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 transition",
-            noiseOn
-              ? "text-[var(--color-accent)] ring-1 ring-[var(--color-accent)]/50"
-              : "text-[var(--color-muted)] hover:text-[var(--color-fg)]",
-          )}
         >
-          <Waves className="h-4 w-4" />
-          <span className="text-[10px] font-medium">Bg effects</span>
-        </button>
-        <button
-          type="button"
+          <span className="text-[10px]">Bg effects</span>
+        </Button>
+        <Button
+          variant={watermarkEnabled ? "soft" : "secondary"}
+          className="h-auto flex-col gap-1 py-2"
+          icon={TextT}
+          iconActive={watermarkEnabled}
           onClick={() => setWatermarkEnabled(!watermarkEnabled)}
-          className={cn(
-            "glass-chip flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 transition",
-            watermarkEnabled
-              ? "text-[var(--color-accent)] ring-1 ring-[var(--color-accent)]/50"
-              : "text-[var(--color-muted)] hover:text-[var(--color-fg)]",
-          )}
         >
-          <TypeIcon className="h-4 w-4" />
-          <span className="text-[10px] font-medium">Watermark</span>
-        </button>
+          <span className="text-[10px]">Watermark</span>
+        </Button>
       </div>
       {noiseOn && (
-        <div className="mt-3">
-          <LiquidSlider
-            label="Noise"
-            value={noiseOpacity}
-            min={0}
-            max={60}
-            unit="%"
-            onChange={setNoiseOpacity}
-          />
-        </div>
+        <Slider
+          label="Noise"
+          value={noiseOpacity}
+          min={0}
+          max={60}
+          unit="%"
+          onChange={setNoiseOpacity}
+          compact
+        />
       )}
       {watermarkEnabled && (
-        <input
-          type="text"
+        <Field
           value={watermarkText}
           onChange={(e) => setWatermarkText(e.target.value)}
           placeholder="Watermark text"
-          className="glass-inset mt-3 w-full rounded-lg px-3 py-2 text-xs text-[var(--color-fg)] outline-none placeholder:text-[var(--color-muted)] focus:ring-1 focus:ring-[var(--color-accent)]/60"
         />
       )}
-    </div>
+    </Section>
   );
 }
 
@@ -641,47 +538,35 @@ function SceneSection() {
   const scene = useEditorStore((s) => s.scene);
   const setScene = useEditorStore((s) => s.setScene);
   return (
-    <div>
-      <SectionLabel>Scene</SectionLabel>
-      <div className="grid grid-cols-3 gap-1.5">
+    <Section label="Scene">
+      <div className="grid grid-cols-3 gap-1">
         {SCENES.map((s) => (
-          <button
+          <ChoiceTile
             key={s.id}
-            type="button"
+            active={scene === s.id}
+            label={s.label}
+            aspect="16/10"
             onClick={() => setScene(s.id)}
-            className={cn(
-              "group overflow-hidden rounded-lg border border-white/10 transition",
-              scene === s.id
-                ? "ring-2 ring-[var(--color-accent)] ring-offset-1 ring-offset-[#0b0d12]"
-                : "hover:border-white/25",
-            )}
           >
-            <div className="aspect-video">{s.preview}</div>
-            <div className="truncate px-1 py-1 text-center text-[9px] text-[var(--color-muted)] group-hover:text-[var(--color-fg)]/80">
-              {s.label}
-            </div>
-          </button>
+            {s.preview}
+          </ChoiceTile>
         ))}
       </div>
-    </div>
+    </Section>
   );
 }
 
 // ---------- Magic backgrounds (Frame tab) ----------
 
-function MagicBackgrounds() {
+function MatchedBackgrounds() {
   const screenshot = useAppStore((s) => s.screenshot);
-  const palette = useMagicPalette(screenshot);
-  const backgrounds = useMemo(() => buildMagicBackgrounds(palette), [palette]);
+  const palette = useImagePalette(screenshot);
+  const backgrounds = useMemo(() => buildMatchedBackgrounds(palette), [palette]);
   const backgroundColor = useEditorStore((s) => s.backgroundColor);
   const setBackgroundColor = useEditorStore((s) => s.setBackgroundColor);
 
   return (
-    <div>
-      <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">
-        Magic
-        <Sparkles className="h-3 w-3 text-[#f94a73]" />
-      </div>
+    <Section label="From image">
       {backgrounds.length ? (
         <SwatchGrid
           items={backgrounds}
@@ -690,13 +575,13 @@ function MagicBackgrounds() {
           renderStyle={(g) => ({ background: g })}
         />
       ) : (
-        <div className="glass-inset p-3 text-center text-[10px] leading-relaxed text-[var(--color-muted)]">
-          Uses your screenshot's colors to
+        <div className="inset p-2.5 text-center text-[10px] leading-relaxed text-[var(--color-muted)]">
+          Matched backgrounds appear after
           <br />
-          generate matching backgrounds
+          colors are read from your shot
         </div>
       )}
-    </div>
+    </Section>
   );
 }
 
@@ -738,61 +623,28 @@ function BackgroundPicker() {
   }
 
   return (
-    <div>
-      <SectionLabel>Background</SectionLabel>
+    <Section label="Background">
       <Segmented<BackgroundType>
         value={bgType}
         onChange={switchType}
+        size="sm"
         options={[
-          {
-            id: "transparent",
-            label: "None",
-            icon: <div className="checkerboard h-5 w-5 rounded-md border border-white/15" />,
-          },
-          {
-            id: "solid",
-            label: "Color",
-            icon: (
-              <div
-                className="h-5 w-5 rounded-md border border-white/15"
-                style={{ background: "linear-gradient(135deg, #ff8a4c, #ff5962)" }}
-              />
-            ),
-          },
-          {
-            id: "gradient",
-            label: "Gradient",
-            icon: (
-              <div
-                className="h-5 w-5 rounded-md border border-white/15"
-                style={{ background: "linear-gradient(135deg, #4facfe, #b721ff)" }}
-              />
-            ),
-          },
-          {
-            id: "image",
-            label: "Image",
-            icon: (
-              <div
-                className="h-5 w-5 rounded-md border border-white/15 bg-cover bg-center"
-                style={{
-                  backgroundImage: `url(${IMAGE_CATEGORIES.glass[0]})`,
-                }}
-              />
-            ),
-          },
+          { id: "transparent", label: "None" },
+          { id: "solid", label: "Color" },
+          { id: "gradient", label: "Gradient" },
+          { id: "image", label: "Image" },
         ]}
       />
 
       {bgType === "solid" && (
-        <div className="mt-3 space-y-3">
-          <label className="glass-chip flex h-10 cursor-pointer items-center gap-2 rounded-lg px-3">
+        <div className="space-y-2.5">
+          <label className="surface-2 flex h-8 cursor-pointer items-center gap-2 px-2">
             <span
-              className="h-5 w-5 rounded-md border border-white/20"
+              className="h-4 w-4 rounded-[var(--radius-xs)] border border-[var(--color-border)]"
               style={{ background: customColor }}
             />
-            <span className="text-xs text-[var(--color-muted)]">Custom color</span>
-            <span className="ml-auto font-mono text-[11px] text-[var(--color-fg)]/70">
+            <span className="text-[11px] text-[var(--color-muted)]">Custom color</span>
+            <span className="ml-auto font-mono text-[10px] text-[var(--color-faint)]">
               {customColor}
             </span>
             <input
@@ -818,10 +670,10 @@ function BackgroundPicker() {
       )}
 
       {bgType === "gradient" && (
-        <div className="mt-3 space-y-4">
+        <div className="space-y-3">
           {Object.entries(GRADIENT_CATEGORIES).map(([category, gradients]) => (
             <div key={category}>
-              <div className="mb-1.5 text-[11px] font-medium capitalize text-[var(--color-muted)]">
+              <div className="mb-1 text-[10px] font-medium capitalize text-[var(--color-muted)]">
                 {category}
               </div>
               <SwatchGrid
@@ -836,18 +688,18 @@ function BackgroundPicker() {
       )}
 
       {bgType === "image" && (
-        <div className="mt-3 space-y-4">
-          <button
-            type="button"
+        <div className="space-y-3">
+          <Button
+            variant="secondary"
+            className="w-full"
+            icon={UploadSimple}
             onClick={pickCustomImage}
-            className="glass-chip flex w-full items-center justify-center gap-2 rounded-lg py-2 text-[11px] font-medium text-[var(--color-muted)] transition hover:text-[var(--color-fg)]"
           >
-            <Upload className="h-3.5 w-3.5" />
             Use your own image
-          </button>
+          </Button>
           {Object.entries(IMAGE_CATEGORIES).map(([category, images]) => (
             <div key={category}>
-              <div className="mb-1.5 text-[11px] font-medium capitalize text-[var(--color-muted)]">
+              <div className="mb-1 text-[10px] font-medium capitalize text-[var(--color-muted)]">
                 {category}
               </div>
               <SwatchGrid
@@ -863,7 +715,7 @@ function BackgroundPicker() {
           ))}
         </div>
       )}
-    </div>
+    </Section>
   );
 }
 
@@ -890,13 +742,14 @@ function FrameRoundness() {
   );
 
   return (
-    <LiquidSlider
+    <Slider
       label="Roundness"
       value={Math.min(frameRoundness, maxRadius)}
       min={0}
       max={Math.max(maxRadius, 1)}
       unit="px"
       onChange={setFrameRoundness}
+      compact
     />
   );
 }
@@ -927,44 +780,35 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
   }
 
   return (
-    <aside className="glass flex w-72 shrink-0 flex-col overflow-hidden">
-      <div className="p-2 pb-0">
-        <div className="glass-inset grid grid-cols-2 gap-1 p-1">
-          {(["mockup", "frame"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className={cn(
-                "rounded-[8px] py-2 text-[11px] font-semibold uppercase tracking-[0.16em] transition-all",
-                tab === t
-                  ? "bg-white/10 text-[var(--color-fg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
-                  : "text-[var(--color-muted)] hover:bg-white/5 hover:text-[var(--color-fg)]/80",
-              )}
-            >
-              {t === "mockup" ? "Mockup" : "Frame"}
-            </button>
-          ))}
-        </div>
+    <aside className="surface flex w-64 shrink-0 flex-col overflow-hidden">
+      <div className="border-b border-[var(--color-border)] p-2">
+        <ToggleGroup
+          grow
+          value={tab}
+          onChange={setTab}
+          options={[
+            { id: "mockup", label: "Mockup" },
+            { id: "frame", label: "Frame" },
+          ]}
+        />
       </div>
 
-      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-[var(--space-section)] overflow-y-auto p-2.5">
         {tab === "mockup" && (
           <>
-            <MagicPresetPanel />
+            <SurpriseMeButton />
 
-            <div>
-              <SectionLabel>Media</SectionLabel>
+            <Section label="Media">
               <button
                 type="button"
                 onClick={importImage}
-                className="glass-chip group flex w-full items-center gap-3 rounded-xl border-dashed p-3 text-left transition hover:bg-white/8"
+                className="surface-2 group flex w-full items-center gap-2.5 p-2 text-left transition-colors hover:border-[var(--color-border-strong)]"
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-accent-soft)] text-[var(--color-accent)] transition group-hover:scale-105">
-                  <ImagePlus className="h-4.5 w-4.5" />
+                <div className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+                  <PhIcon icon={ImageSquare} size={15} />
                 </div>
-                <div>
-                  <div className="text-xs font-medium text-[var(--color-fg)]">
+                <div className="min-w-0">
+                  <div className="text-[12px] font-medium text-[var(--color-fg)]">
                     Import image
                   </div>
                   <div className="text-[10px] text-[var(--color-muted)]">
@@ -973,21 +817,22 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
                 </div>
               </button>
               {screenshot && (
-                <div className="mt-1.5 text-right font-mono text-[10px] text-[var(--color-muted)]">
+                <div className="text-right font-mono text-[10px] text-[var(--color-faint)]">
                   {screenshot.width} × {screenshot.height}px
                 </div>
               )}
-            </div>
+            </Section>
 
             <StyleGrid />
 
-            <LiquidSlider
+            <Slider
               label="Padding"
               value={Math.min(padding, maxPadding)}
               min={0}
               max={maxPadding}
               unit="px"
               onChange={setPadding}
+              compact
             />
 
             <BorderPresets />
@@ -1007,7 +852,7 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
             <EffectsSection />
             <SceneSection />
             <BackgroundPicker />
-            <MagicBackgrounds />
+            <MatchedBackgrounds />
           </>
         )}
       </div>

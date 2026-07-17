@@ -1,41 +1,45 @@
 import {
-  MousePointer2,
-  Square,
+  Cursor,
+  Rectangle,
   Circle,
   ArrowUpRight,
-  Minus,
-  Type,
-  Focus,
-  Trash2,
-  Undo2,
-  Redo2,
-  Bold,
-  Italic,
+  LineSegment,
+  TextT,
+  Crosshair,
+  Trash,
+  ArrowCounterClockwise,
+  ArrowClockwise,
+  TextB,
+  TextItalic,
   Eraser,
   PaintBucket,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { type PhIconComponent } from "@/components/ui/icon";
+import { ToggleGroup } from "@/components/ui/segmented";
+import { Slider } from "@/components/ui/slider";
+import { Divider } from "@/components/ui/section";
 import { useEditorStore } from "@/stores/editor";
 import type { EditorTool } from "@/types";
 import { cn } from "@/lib/utils";
 
-const tools: { id: EditorTool; icon: typeof Square; label: string; key: string }[] = [
-  { id: "select", icon: MousePointer2, label: "Select", key: "V" },
-  { id: "rectangle", icon: Square, label: "Rectangle", key: "R" },
+const tools: { id: EditorTool; icon: PhIconComponent; label: string; key: string }[] = [
+  { id: "select", icon: Cursor, label: "Select", key: "V" },
+  { id: "rectangle", icon: Rectangle, label: "Rectangle", key: "R" },
   { id: "ellipse", icon: Circle, label: "Ellipse", key: "E" },
   { id: "arrow", icon: ArrowUpRight, label: "Arrow", key: "A" },
-  { id: "line", icon: Minus, label: "Line", key: "L" },
-  { id: "text", icon: Type, label: "Text", key: "T" },
-  { id: "spotlight", icon: Focus, label: "Spotlight", key: "S" },
+  { id: "line", icon: LineSegment, label: "Line", key: "L" },
+  { id: "text", icon: TextT, label: "Text", key: "T" },
+  { id: "spotlight", icon: Crosshair, label: "Spotlight", key: "S" },
 ];
 
 const COLORS = [
-  "#ff8a4c",
-  "#ff6b7a",
-  "#f5d76e",
-  "#5ef0b0",
-  "#5b9cff",
-  "#c084fc",
+  "#e8a04a",
+  "#e85d6a",
+  "#e8d04a",
+  "#4ad4a0",
+  "#4a9ae8",
+  "#b06ae8",
   "#ffffff",
   "#111111",
 ];
@@ -80,11 +84,8 @@ export function AnnotationToolbar() {
 
   function pickFontStyle(style: "bold" | "italic") {
     const parts = new Set(fontStyle === "normal" ? [] : fontStyle.split(" "));
-    if (parts.has(style)) {
-      parts.delete(style);
-    } else {
-      parts.add(style);
-    }
+    if (parts.has(style)) parts.delete(style);
+    else parts.add(style);
     const next = (
       parts.size === 0
         ? "normal"
@@ -97,33 +98,20 @@ export function AnnotationToolbar() {
   }
 
   return (
-    <div className="glass flex flex-wrap items-center gap-2 px-2 py-1.5">
-      <div className="glass-inset flex gap-0.5 p-0.5">
-        {tools.map((t) => {
-          const Icon = t.icon;
-          const active = activeTool === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              title={`${t.label} (${t.key})`}
-              onClick={() => setActiveTool(t.id)}
-              className={cn(
-                "flex h-8 w-8 items-center justify-center rounded-[8px] transition-all duration-150",
-                active
-                  ? "bg-[var(--color-accent)] text-[var(--color-accent-ink)] shadow-[0_0_18px_rgba(255,138,76,0.35)]"
-                  : "text-[var(--color-muted)] hover:bg-white/8 hover:text-[var(--color-fg)]",
-              )}
-            >
-              <Icon className="h-4 w-4" />
-            </button>
-          );
-        })}
-      </div>
+    <div className="surface flex flex-wrap items-center gap-1.5 px-1.5 py-1">
+      <ToggleGroup
+        value={activeTool}
+        onChange={setActiveTool}
+        options={tools.map((t) => ({
+          id: t.id,
+          icon: t.icon,
+          title: `${t.label} (${t.key})`,
+        }))}
+      />
 
-      <div className="h-6 w-px bg-[var(--color-border)]" />
+      <Divider className="mx-0.5 h-5 w-px self-center" />
 
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-0.5">
         {COLORS.map((c) => (
           <button
             key={c}
@@ -131,64 +119,52 @@ export function AnnotationToolbar() {
             title={c}
             onClick={() => pickColor(c)}
             className={cn(
-              "h-5 w-5 rounded-full border border-white/25 transition-transform hover:scale-110",
+              "h-4 w-4 rounded-[2px] border border-white/20 transition-transform hover:scale-110",
               strokeColor === c &&
-                "ring-2 ring-[var(--color-accent)] ring-offset-1 ring-offset-[#0b0d12]",
+                "ring-1 ring-[var(--color-accent)] ring-offset-1 ring-offset-[var(--color-bg)]",
             )}
             style={{ background: c }}
           />
         ))}
         <label
-          className="relative h-5 w-5 cursor-pointer overflow-hidden rounded-full border border-white/25 transition-transform hover:scale-110"
+          className="relative h-4 w-4 cursor-pointer overflow-hidden rounded-[2px] border border-white/20"
           title="Custom color"
           style={{
             background:
-              "conic-gradient(#ff5962, #ffca3a, #3fc95d, #1982c4, #6a4c93, #ff5962)",
+              "conic-gradient(#e85d6a, #e8d04a, #4ad4a0, #4a9ae8, #b06ae8, #e85d6a)",
           }}
         >
           <input
             type="color"
             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-            value={strokeColor.startsWith("#") ? strokeColor : "#ff8a4c"}
+            value={strokeColor.startsWith("#") ? strokeColor : "#e8a04a"}
             onChange={(e) => pickColor(e.target.value)}
           />
         </label>
       </div>
 
-      <div className="h-6 w-px bg-[var(--color-border)]" />
+      <Divider className="mx-0.5 h-5 w-px self-center" />
 
-      <label
-        className="flex items-center gap-2 px-1 text-[10px] uppercase tracking-wider text-[var(--color-muted)]"
-        title="Stroke width"
-      >
-        Stroke
-        <input
-          type="range"
+      <div className="w-24">
+        <Slider
+          compact
+          label="Stroke"
+          value={strokeWidth}
           min={1}
           max={16}
-          value={strokeWidth}
-          onChange={(e) => {
-            const w = Number(e.target.value);
+          onChange={(w) => {
             setStrokeWidth(w);
             if (selected && selected.type !== "text") {
               updateAnnotation(selected.id, { strokeWidth: w });
             }
           }}
-          className="liquid-range w-20"
-          style={{ "--fill": `${((strokeWidth - 1) / 15) * 100}%` } as React.CSSProperties}
         />
-        <span className="w-4 font-mono tabular-nums text-[var(--color-fg)]/70">
-          {strokeWidth}
-        </span>
-      </label>
+      </div>
 
       {isText && (
         <>
-          <div className="h-6 w-px bg-[var(--color-border)]" />
-          <label
-            className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-[var(--color-muted)]"
-            title="Font size"
-          >
+          <Divider className="mx-0.5 h-5 w-px self-center" />
+          <label className="flex items-center gap-1 text-[10px] text-[var(--color-muted)]">
             Aa
             <input
               type="number"
@@ -202,140 +178,115 @@ export function AnnotationToolbar() {
                   updateAnnotation(selected.id, { fontSize: size });
                 }
               }}
-              className="no-spin glass-chip h-7 w-12 rounded-md px-1.5 text-center font-mono text-[11px] text-[var(--color-fg)] outline-none"
+              className="no-spin inset h-6 w-10 rounded-[var(--radius-xs)] px-1 text-center font-mono text-[11px] outline-none"
             />
           </label>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon-sm"
             title="Bold"
+            icon={TextB}
+            iconActive={fontStyle.includes("bold")}
             onClick={() => pickFontStyle("bold")}
-            className={cn(
-              "flex h-7 w-7 items-center justify-center rounded-md transition",
-              fontStyle.includes("bold")
-                ? "bg-white/12 text-[var(--color-fg)]"
-                : "text-[var(--color-muted)] hover:bg-white/8",
-            )}
-          >
-            <Bold className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
+            className={cn(fontStyle.includes("bold") && "bg-white/8 text-[var(--color-fg)]")}
+          />
+          <Button
+            variant="ghost"
+            size="icon-sm"
             title="Italic"
+            icon={TextItalic}
+            iconActive={fontStyle.includes("italic")}
             onClick={() => pickFontStyle("italic")}
-            className={cn(
-              "flex h-7 w-7 items-center justify-center rounded-md transition",
-              fontStyle.includes("italic")
-                ? "bg-white/12 text-[var(--color-fg)]"
-                : "text-[var(--color-muted)] hover:bg-white/8",
-            )}
-          >
-            <Italic className="h-3.5 w-3.5" />
-          </button>
+            className={cn(fontStyle.includes("italic") && "bg-white/8 text-[var(--color-fg)]")}
+          />
         </>
       )}
 
       {isShape && selected && (
         <>
-          <div className="h-6 w-px bg-[var(--color-border)]" />
-          <button
-            type="button"
-            title={selected.fillColor ? "Remove fill" : "Fill with stroke color"}
+          <Divider className="mx-0.5 h-5 w-px self-center" />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            title={selected.fillColor ? "Remove fill" : "Fill"}
+            icon={PaintBucket}
+            iconActive={!!selected.fillColor}
             onClick={() =>
               updateAnnotation(selected.id, {
                 fillColor: selected.fillColor ? undefined : `${strokeColor}55`,
               })
             }
-            className={cn(
-              "flex h-7 w-7 items-center justify-center rounded-md transition",
-              selected.fillColor
-                ? "bg-white/12 text-[var(--color-fg)]"
-                : "text-[var(--color-muted)] hover:bg-white/8",
-            )}
-          >
-            <PaintBucket className="h-3.5 w-3.5" />
-          </button>
+            className={cn(selected.fillColor && "bg-white/8 text-[var(--color-fg)]")}
+          />
           {selected.type === "rectangle" && (
-            <label
-              className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-[var(--color-muted)]"
-              title="Corner radius"
-            >
-              Corner
-              <input
-                type="range"
+            <div className="w-20">
+              <Slider
+                compact
+                label="Corner"
+                value={selected.borderRadius ?? 0}
                 min={0}
                 max={60}
-                value={selected.borderRadius ?? 0}
-                onChange={(e) =>
-                  updateAnnotation(selected.id, {
-                    borderRadius: Number(e.target.value),
-                  })
-                }
-                className="liquid-range w-16"
-                style={
-                  {
-                    "--fill": `${((selected.borderRadius ?? 0) / 60) * 100}%`,
-                  } as React.CSSProperties
+                onChange={(v) =>
+                  updateAnnotation(selected.id, { borderRadius: v })
                 }
               />
-            </label>
+            </div>
           )}
         </>
       )}
 
       {selected && (
         <>
-          <div className="h-6 w-px bg-[var(--color-border)]" />
-          <label
-            className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-[var(--color-muted)]"
-            title="Opacity"
-          >
-            Opacity
-            <input
-              type="range"
+          <Divider className="mx-0.5 h-5 w-px self-center" />
+          <div className="w-20">
+            <Slider
+              compact
+              label="Opacity"
+              value={Math.round((selected.opacity ?? 1) * 100)}
               min={10}
               max={100}
-              value={Math.round((selected.opacity ?? 1) * 100)}
-              onChange={(e) =>
-                updateAnnotation(selected.id, {
-                  opacity: Number(e.target.value) / 100,
-                })
-              }
-              className="liquid-range w-16"
-              style={
-                {
-                  "--fill": `${((Math.round((selected.opacity ?? 1) * 100) - 10) / 90) * 100}%`,
-                } as React.CSSProperties
+              unit="%"
+              onChange={(v) =>
+                updateAnnotation(selected.id, { opacity: v / 100 })
               }
             />
-          </label>
+          </div>
         </>
       )}
 
       <div className="ml-auto flex items-center gap-0.5">
-        <Button variant="ghost" size="icon" title="Undo (Ctrl+Z)" onClick={undo} disabled={!canUndo}>
-          <Undo2 className="h-4 w-4" />
-        </Button>
-        <Button variant="ghost" size="icon" title="Redo (Ctrl+Y)" onClick={redo} disabled={!canRedo}>
-          <Redo2 className="h-4 w-4" />
-        </Button>
         <Button
           variant="ghost"
-          size="icon"
-          title="Delete selected (Del)"
+          size="icon-sm"
+          title="Undo (Ctrl+Z)"
+          icon={ArrowCounterClockwise}
+          onClick={undo}
+          disabled={!canUndo}
+        />
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          title="Redo (Ctrl+Y)"
+          icon={ArrowClockwise}
+          onClick={redo}
+          disabled={!canRedo}
+        />
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          title="Delete (Del)"
+          icon={Trash}
           onClick={removeSelected}
           disabled={!selected}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        />
         <Button
           variant="ghost"
-          size="icon"
-          title="Clear all annotations"
+          size="icon-sm"
+          title="Clear all"
+          icon={Eraser}
           onClick={clearAnnotations}
           disabled={annotations.length === 0}
-        >
-          <Eraser className="h-4 w-4" />
-        </Button>
+        />
       </div>
     </div>
   );

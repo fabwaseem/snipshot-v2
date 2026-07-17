@@ -1,14 +1,60 @@
 import { useEffect, useState } from "react";
 import { dataUrlFromCapture } from "@/lib/utils";
-import type { CaptureResult, MockupStyle, ShadowMode } from "@/types";
+import { GRADIENT_CATEGORIES, IMAGE_CATEGORIES, SOLID_COLORS } from "@/lib/background";
+import type {
+  CaptureResult,
+  LightPosition,
+  MockupStyle,
+  SceneType,
+  ShadowMode,
+} from "@/types";
 
-// ---------- Palette extraction ----------
+// ---------- Types ----------
 
-interface Hsl {
+export interface Hsl {
   h: number;
   s: number;
   l: number;
 }
+
+/** Full visual state a Surprise Me click can set. */
+export interface SurpriseLook {
+  background: string;
+  padding: number;
+  cornerRadius: number;
+  frameRoundness: number;
+  shadowSize: number;
+  mockupStyle: MockupStyle;
+  shadowMode: ShadowMode;
+  shadowOpacity: number;
+  lightPos: LightPosition;
+  noiseOpacity: number;
+  scene: SceneType;
+  watermarkEnabled: boolean;
+}
+
+const MOCKUP_STYLES: MockupStyle[] = [
+  "default",
+  "glass-light",
+  "glass-dark",
+  "liquid-glass",
+  "inset-light",
+  "inset-dark",
+  "outline",
+  "border",
+  "retro",
+  "card",
+  "stack",
+  "stack-2",
+];
+
+const SHADOW_MODES: ShadowMode[] = ["none", "spread", "hug", "adaptive"];
+const SCENES: SceneType[] = ["none", "shadow", "shapes"];
+
+const ALL_IMAGE_URLS = Object.values(IMAGE_CATEGORIES).flat();
+const ALL_GRADIENTS = Object.values(GRADIENT_CATEGORIES).flat();
+
+// ---------- Color utils ----------
 
 function rgbToHsl(r: number, g: number, b: number): Hsl {
   r /= 255;
@@ -27,15 +73,30 @@ function rgbToHsl(r: number, g: number, b: number): Hsl {
   return { h: h * 360, s, l };
 }
 
-function hslCss(h: number, s: number, l: number): string {
-  return `hsl(${Math.round(h)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
+function clamp01(n: number) {
+  return Math.min(1, Math.max(0, n));
 }
 
+function wrapHue(h: number) {
+  return ((h % 360) + 360) % 360;
+}
+
+function hslCss(h: number, s: number, l: number): string {
+  return `hsl(${Math.round(wrapHue(h))} ${Math.round(clamp01(s) * 100)}% ${Math.round(clamp01(l) * 100)}%)`;
+}
+
+function averageLightness(palette: Hsl[]): number {
+  if (!palette.length) return 0.45;
+  return palette.reduce((a, c) => a + c.l, 0) / palette.length;
+}
+
+// ---------- Palette extraction ----------
+
 /**
- * Samples the screenshot at low resolution and returns the most prominent
- * saturated hues plus overall lightness, for generating matching backgrounds.
+ * Downsamples the screenshot and returns ranked hues (plus a neutral fallback
+ * when the shot is nearly grayscale).
  */
-async function extractPalette(dataUrl: string): Promise<Hsl[]> {
+export async function extractPalette(dataUrl: string): Promise<Hsl[]> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const i = new Image();
     i.onload = () => resolve(i);
@@ -43,151 +104,351 @@ async function extractPalette(dataUrl: string): Promise<Hsl[]> {
     i.src = dataUrl;
   });
 
-  const size = 48;
+  const size = 64;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return [];
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return fallbackPalette();
   ctx.drawImage(img, 0, 0, size, size);
   const { data } = ctx.getImageData(0, 0, size, size);
 
-  // Bucket hues into 24 bins weighted by saturation so vivid colors win.
-  const bins = new Array(24).fill(0).map(() => ({ w: 0, h: 0, s: 0, l: 0 }));
+  const bins = Array.from({ length: 36 }, () => ({ w: 0, h: 0, s: 0, l: 0 }));
+  let grayW = 0;
+  let grayL = 0;
+
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] < 128) continue;
     const { h, s, l } = rgbToHsl(data[i], data[i + 1], data[i + 2]);
-    if (s < 0.12 || l < 0.06 || l > 0.96) continue;
-    const bin = bins[Math.floor(h / 15) % 24];
-    const w = s * (1 - Math.abs(l - 0.5));
+    if (l < 0.04 || l > 0.97) continue;
+    if (s < 0.08) {
+      grayW += 1;
+      grayL += l;
+      continue;
+    }
+    const bin = bins[Math.floor(h / 10) % 36];
+    const w = s * (1 - Math.abs(l - 0.5) * 1.4) + 0.05;
     bin.w += w;
     bin.h += h * w;
     bin.s += s * w;
     bin.l += l * w;
   }
 
-  return bins
+  const colors = bins
     .filter((b) => b.w > 0)
     .map((b) => ({ h: b.h / b.w, s: b.s / b.w, l: b.l / b.w, w: b.w }))
     .sort((a, b) => b.w - a.w)
-    .slice(0, 4)
+    .slice(0, 6)
     .map(({ h, s, l }) => ({ h, s, l }));
+
+  if (colors.length) return colors;
+
+  // Grayscale / low-chroma shot — invent a pleasant accent around mean lightness.
+  const meanL = grayW ? grayL / grayW : 0.45;
+  return [
+    { h: 210, s: 0.35, l: clamp01(meanL) },
+    { h: 280, s: 0.28, l: clamp01(meanL * 0.7) },
+    { h: 160, s: 0.3, l: clamp01(meanL * 1.1) },
+  ];
 }
 
-// ---------- Magic backgrounds ----------
+function fallbackPalette(): Hsl[] {
+  return [
+    { h: 18, s: 0.85, l: 0.55 },
+    { h: 330, s: 0.75, l: 0.5 },
+    { h: 265, s: 0.7, l: 0.45 },
+  ];
+}
 
-/** Builds gradient backgrounds derived from the screenshot's own colors. */
-export function buildMagicBackgrounds(palette: Hsl[]): string[] {
+// ---------- PRNG ----------
+
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function pick<T>(rng: () => number, list: readonly T[]): T {
+  return list[Math.floor(rng() * list.length) % list.length];
+}
+
+function range(rng: () => number, min: number, max: number) {
+  return min + rng() * (max - min);
+}
+
+function rangeInt(rng: () => number, min: number, max: number) {
+  return Math.round(range(rng, min, max));
+}
+
+// ---------- Background recipes ----------
+
+type Mood = "vivid" | "pastel" | "dark" | "muted" | "neon" | "mono" | "catalog";
+
+function buildBackground(
+  rng: () => number,
+  palette: Hsl[],
+  mood: Mood,
+): string {
+  const p0 = palette[0] ?? fallbackPalette()[0];
+  const p1 = palette[1] ?? { h: wrapHue(p0.h + 48), s: p0.s, l: p0.l };
+  const p2 = palette[2] ?? { h: wrapHue(p0.h + 180), s: p0.s * 0.85, l: p0.l };
+  const angle = Math.round(range(rng, 100, 160));
+
+  const c = (h: number, s: number, l: number) => hslCss(h, s, l);
+
+  switch (mood) {
+    case "pastel":
+      return `linear-gradient(${angle}deg, ${c(p0.h, 0.42, 0.88)}, ${c(p1.h, 0.38, 0.8)}, ${c(p2.h, 0.35, 0.86)})`;
+    case "dark":
+      return `linear-gradient(${angle}deg, ${c(p0.h, 0.45, 0.14)}, ${c(wrapHue(p0.h + 25), 0.4, 0.07)})`;
+    case "muted":
+      return `linear-gradient(${angle}deg, ${c(p0.h, 0.28, 0.38)}, ${c(wrapHue(p0.h + 30), 0.32, 0.22)})`;
+    case "neon":
+      return `linear-gradient(${angle}deg, ${c(p0.h, 0.95, 0.58)} 8%, ${c(p1.h, 0.9, 0.5)} 52%, ${c(p2.h, 0.88, 0.42)} 92%)`;
+    case "mono": {
+      const solidChance = rng();
+      if (solidChance < 0.35) return pick(rng, SOLID_COLORS);
+      const base = c(p0.h, 0.08, range(rng, 0.12, 0.22));
+      const top = c(p0.h, 0.12, range(rng, 0.28, 0.4));
+      return `linear-gradient(${angle}deg, ${top}, ${base})`;
+    }
+    case "catalog": {
+      // Mix in curated assets so surprises aren't only gradients.
+      const roll = rng();
+      if (roll < 0.35 && ALL_IMAGE_URLS.length) {
+        return `url(${pick(rng, ALL_IMAGE_URLS)})`;
+      }
+      if (roll < 0.7 && ALL_GRADIENTS.length) {
+        return pick(rng, ALL_GRADIENTS);
+      }
+      return `linear-gradient(${angle}deg, ${c(p0.h, clamp01(p0.s * 1.05), 0.55)}, ${c(p1.h, clamp01(p1.s), 0.42)})`;
+    }
+    case "vivid":
+    default:
+      return `linear-gradient(${angle}deg, ${c(p0.h, clamp01(p0.s * 1.15), 0.58)}, ${c(p1.h, clamp01(p1.s * 1.05), 0.45)})`;
+  }
+}
+
+function pickMood(rng: () => number, avgL: number): Mood {
+  const weights: [Mood, number][] = [
+    ["vivid", 1.2],
+    ["pastel", avgL > 0.55 ? 1.4 : 0.7],
+    ["dark", avgL < 0.45 ? 1.3 : 0.8],
+    ["muted", 0.9],
+    ["neon", 0.85],
+    ["mono", 0.55],
+    ["catalog", 1.1],
+  ];
+  const total = weights.reduce((a, [, w]) => a + w, 0);
+  let r = rng() * total;
+  for (const [mood, w] of weights) {
+    r -= w;
+    if (r <= 0) return mood;
+  }
+  return "vivid";
+}
+
+function stylesForMood(mood: Mood, avgL: number): MockupStyle[] {
+  if (mood === "dark" || avgL < 0.35) {
+    return [
+      "glass-light",
+      "liquid-glass",
+      "outline",
+      "border",
+      "card",
+      "stack",
+      "stack-2",
+      "default",
+    ];
+  }
+  if (mood === "pastel" || avgL > 0.65) {
+    return [
+      "default",
+      "glass-dark",
+      "inset-dark",
+      "outline",
+      "border",
+      "retro",
+      "stack",
+      "card",
+    ];
+  }
+  return MOCKUP_STYLES;
+}
+
+function shadowForStyle(rng: () => number, style: MockupStyle): {
+  mode: ShadowMode;
+  opacity: number;
+  size: number;
+  light: LightPosition;
+} {
+  // Retro / stacks often look better with hug or adaptive; outline/border with softer spread.
+  let modes: ShadowMode[] = [...SHADOW_MODES];
+  if (style === "retro") modes = ["hug", "none", "spread"];
+  if (style === "outline" || style === "border") modes = ["spread", "hug", "adaptive", "none"];
+  if (style === "stack" || style === "stack-2") modes = ["spread", "adaptive", "hug"];
+  if (style.startsWith("glass") || style === "liquid-glass") {
+    modes = ["spread", "adaptive", "hug"];
+  }
+
+  const mode = pick(rng, modes);
+  const opacity =
+    mode === "none" ? 0 : rangeInt(rng, mode === "hug" ? 35 : 40, mode === "spread" ? 75 : 65);
+  const size =
+    mode === "none" ? 0 : rangeInt(rng, mode === "hug" ? 12 : 18, mode === "spread" ? 72 : 56);
+  const light: LightPosition = {
+    x: Math.round(range(rng, -0.85, 0.85) * 100) / 100,
+    y: Math.round(range(rng, -0.85, 0.55) * 100) / 100,
+  };
+  return { mode, opacity, size, light };
+}
+
+// ---------- Fingerprint / history ----------
+
+export function lookFingerprint(look: SurpriseLook): string {
+  return [
+    look.background.slice(0, 80),
+    look.mockupStyle,
+    look.shadowMode,
+    look.scene,
+    look.padding,
+    look.cornerRadius,
+    look.frameRoundness,
+    look.shadowSize,
+    look.noiseOpacity,
+    look.lightPos.x,
+    look.lightPos.y,
+  ].join("|");
+}
+
+// ---------- Generator ----------
+
+/**
+ * Procedurally builds a complete look from the screenshot palette.
+ * Pass recent fingerprints to avoid repeating the last ~N looks.
+ * Seed should change every click so the space is effectively unbounded.
+ */
+export function generateSurpriseLook(
+  palette: Hsl[],
+  seed: number,
+  recent: string[] = [],
+): SurpriseLook {
+  const colors = palette.length ? palette : fallbackPalette();
+  const avgL = averageLightness(colors);
+  const recentSet = new Set(recent);
+
+  for (let attempt = 0; attempt < 48; attempt++) {
+    const rng = mulberry32((seed + attempt * 9973) >>> 0);
+    const mood = pickMood(rng, avgL);
+    const background = buildBackground(rng, colors, mood);
+    const style = pick(rng, stylesForMood(mood, avgL));
+    const shadow = shadowForStyle(rng, style);
+
+    // Generous padding for editorial mockups; tighter for border/outline.
+    const padBase =
+      style === "stack" || style === "stack-2" || style === "card"
+        ? rangeInt(rng, 64, 120)
+        : style === "outline" || style === "border"
+          ? rangeInt(rng, 40, 88)
+          : rangeInt(rng, 36, 100);
+
+    const corner =
+      style === "retro"
+        ? rangeInt(rng, 0, 8)
+        : style === "liquid-glass" || style === "card"
+          ? rangeInt(rng, 12, 28)
+          : rangeInt(rng, 0, 24);
+
+    // Frame roundness usually subtle; occasional punchy rounded frames.
+    const frameRound =
+      rng() < 0.55 ? 0 : rng() < 0.75 ? rangeInt(rng, 8, 28) : rangeInt(rng, 32, 72);
+
+    const scene =
+      mood === "mono" || mood === "muted"
+        ? pick(rng, ["none", "shadow", "none"] as SceneType[])
+        : pick(rng, SCENES);
+
+    const noise =
+      mood === "dark" || mood === "muted"
+        ? rng() < 0.45
+          ? rangeInt(rng, 8, 28)
+          : 0
+        : rng() < 0.22
+          ? rangeInt(rng, 6, 18)
+          : 0;
+
+    const look: SurpriseLook = {
+      background,
+      padding: padBase,
+      cornerRadius: corner,
+      frameRoundness: frameRound,
+      shadowSize: shadow.size,
+      mockupStyle: style,
+      shadowMode: shadow.mode,
+      shadowOpacity: shadow.opacity,
+      lightPos: shadow.light,
+      noiseOpacity: noise,
+      scene,
+      watermarkEnabled: false,
+    };
+
+    const fp = lookFingerprint(look);
+    if (!recentSet.has(fp)) return look;
+  }
+
+  // Exhausted uniqueness attempts — still return something fresh-ish.
+  const rng = mulberry32(seed >>> 0);
+  return {
+    background: buildBackground(rng, colors, "vivid"),
+    padding: rangeInt(rng, 48, 96),
+    cornerRadius: rangeInt(rng, 8, 22),
+    frameRoundness: rangeInt(rng, 0, 24),
+    shadowSize: rangeInt(rng, 20, 60),
+    mockupStyle: pick(rng, MOCKUP_STYLES),
+    shadowMode: pick(rng, SHADOW_MODES),
+    shadowOpacity: rangeInt(rng, 40, 70),
+    lightPos: { x: range(rng, -0.7, 0.7), y: range(rng, -0.7, 0.4) },
+    noiseOpacity: 0,
+    scene: pick(rng, SCENES),
+    watermarkEnabled: false,
+  };
+}
+
+/** Palette-matched gradient swatches for the Frame tab. */
+export function buildMatchedBackgrounds(palette: Hsl[]): string[] {
   if (!palette.length) return [];
-  const primary = palette[0];
-  const secondary = palette[1] ?? {
-    h: (primary.h + 40) % 360,
-    s: primary.s,
-    l: primary.l,
-  };
-  const tertiary = palette[2] ?? {
-    h: (primary.h + 180) % 360,
-    s: primary.s * 0.8,
-    l: primary.l,
-  };
-  const p = (h: number, s: number, l: number) =>
-    hslCss(((h % 360) + 360) % 360, Math.min(1, Math.max(0, s)), Math.min(0.95, Math.max(0.05, l)));
-
-  return [
-    // Vivid two-tone
-    `linear-gradient(135deg, ${p(primary.h, primary.s * 1.1, 0.55)}, ${p(secondary.h, secondary.s, 0.45)})`,
-    // Soft pastel
-    `linear-gradient(120deg, ${p(primary.h, 0.5, 0.85)}, ${p(secondary.h, 0.45, 0.78)}, ${p(tertiary.h, 0.4, 0.82)})`,
-    // Deep dark
-    `linear-gradient(140deg, ${p(primary.h, 0.55, 0.16)}, ${p(primary.h + 30, 0.5, 0.09)})`,
-    // Triple sweep
-    `linear-gradient(140deg, ${p(primary.h, 0.9, 0.6)} 10%, ${p(secondary.h, 0.85, 0.5)} 50%, ${p(tertiary.h, 0.8, 0.4)} 90%)`,
-    // Muted analogous
-    `linear-gradient(160deg, ${p(primary.h - 20, 0.35, 0.35)}, ${p(primary.h + 20, 0.4, 0.22)})`,
-    // Bright glow
-    `linear-gradient(115deg, ${p(primary.h, 0.75, 0.7)}, ${p(primary.h + 60, 0.7, 0.55)})`,
-  ];
+  const moods: Mood[] = ["vivid", "pastel", "dark", "neon", "muted", "vivid"];
+  return moods.map((mood, i) =>
+    buildBackground(mulberry32(i * 1337 + 1), palette, mood),
+  );
 }
 
-// ---------- Magic presets ----------
+/** @deprecated use buildMatchedBackgrounds */
+export const buildMagicBackgrounds = buildMatchedBackgrounds;
 
-export interface MagicPreset {
-  name: string;
-  background: string;
-  padding: number;
-  cornerRadius: number;
-  mockupStyle: MockupStyle;
-  shadowMode: ShadowMode;
-  shadowOpacity: number;
+/** @deprecated kept for any leftover callers */
+export function buildMagicPresets(palette: Hsl[]) {
+  return buildMatchedBackgrounds(palette).map((background, i) => ({
+    name: `Look ${i + 1}`,
+    background,
+    padding: 64,
+    cornerRadius: 16,
+    mockupStyle: "default" as MockupStyle,
+    shadowMode: "spread" as ShadowMode,
+    shadowOpacity: 55,
+  }));
 }
 
-/** Full look combos (background + frame settings) built from the palette. */
-export function buildMagicPresets(palette: Hsl[]): MagicPreset[] {
-  const bgs = buildMagicBackgrounds(palette);
-  if (!bgs.length) return [];
-  return [
-    {
-      name: "Vivid",
-      background: bgs[0],
-      padding: 64,
-      cornerRadius: 16,
-      mockupStyle: "default",
-      shadowMode: "spread",
-      shadowOpacity: 60,
-    },
-    {
-      name: "Pastel card",
-      background: bgs[1],
-      padding: 80,
-      cornerRadius: 20,
-      mockupStyle: "card",
-      shadowMode: "hug",
-      shadowOpacity: 45,
-    },
-    {
-      name: "Midnight glass",
-      background: bgs[2],
-      padding: 72,
-      cornerRadius: 18,
-      mockupStyle: "liquid-glass",
-      shadowMode: "spread",
-      shadowOpacity: 70,
-    },
-    {
-      name: "Sweep stack",
-      background: bgs[3],
-      padding: 88,
-      cornerRadius: 16,
-      mockupStyle: "stack",
-      shadowMode: "adaptive",
-      shadowOpacity: 55,
-    },
-    {
-      name: "Muted outline",
-      background: bgs[4],
-      padding: 64,
-      cornerRadius: 12,
-      mockupStyle: "outline",
-      shadowMode: "none",
-      shadowOpacity: 50,
-    },
-    {
-      name: "Glow border",
-      background: bgs[5],
-      padding: 72,
-      cornerRadius: 18,
-      mockupStyle: "border",
-      shadowMode: "spread",
-      shadowOpacity: 50,
-    },
-  ];
-}
-
-// ---------- Hook with per-screenshot cache ----------
+// ---------- Hook ----------
 
 const paletteCache = new WeakMap<CaptureResult, Promise<Hsl[]>>();
 
-export function useMagicPalette(screenshot: CaptureResult | null): Hsl[] {
+export function useImagePalette(screenshot: CaptureResult | null): Hsl[] {
   const [palette, setPalette] = useState<Hsl[]>([]);
   useEffect(() => {
     if (!screenshot) {
@@ -197,7 +458,9 @@ export function useMagicPalette(screenshot: CaptureResult | null): Hsl[] {
     let cancelled = false;
     let promise = paletteCache.get(screenshot);
     if (!promise) {
-      promise = extractPalette(dataUrlFromCapture(screenshot.data)).catch(() => []);
+      promise = extractPalette(dataUrlFromCapture(screenshot.data)).catch(
+        () => fallbackPalette(),
+      );
       paletteCache.set(screenshot, promise);
     }
     promise.then((p) => {
@@ -210,11 +473,13 @@ export function useMagicPalette(screenshot: CaptureResult | null): Hsl[] {
   return palette;
 }
 
+/** @deprecated use useImagePalette */
+export const useMagicPalette = useImagePalette;
+
 // ---------- Noise tile ----------
 
 let noiseTile: HTMLCanvasElement | null = null;
 
-/** Deterministic grayscale noise tile for the background-effects overlay. */
 export function getNoiseTile(): HTMLCanvasElement {
   if (noiseTile) return noiseTile;
   const size = 128;
@@ -223,7 +488,6 @@ export function getNoiseTile(): HTMLCanvasElement {
   canvas.height = size;
   const ctx = canvas.getContext("2d")!;
   const image = ctx.createImageData(size, size);
-  // xorshift PRNG for a stable tile across sessions/exports.
   let seed = 0x9e3779b9;
   for (let i = 0; i < image.data.length; i += 4) {
     seed ^= seed << 13;

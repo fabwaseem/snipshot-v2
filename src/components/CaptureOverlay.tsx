@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Monitor } from "lucide-react";
+import { CircleNotch, Monitor } from "@phosphor-icons/react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { PhIcon } from "@/components/ui/icon";
 import { cn, dataUrlFromCapture } from "@/lib/utils";
 import type {
   DisplayCapture,
@@ -159,7 +160,7 @@ function WindowPickOverlay({ displayIndex }: { displayIndex: number }) {
           >
             <div className="truncate rounded bg-black/80 px-2 py-1 text-xs text-white">
               {busy ? (
-                <Loader2 className="mr-1 inline h-3 w-3 animate-spin" />
+                <PhIcon icon={CircleNotch} size={12} className="mr-1 inline animate-spin" active />
               ) : null}
               {hoverWin.title}
               <span className="ml-2 font-mono text-[10px] text-white/60">
@@ -283,7 +284,7 @@ function ScreenshotOverlay({
   if (!shot) {
     return (
       <div className="flex h-dvh w-dvw items-center justify-center bg-black/80">
-        <Loader2 className="h-6 w-6 animate-spin text-white/70" />
+        <PhIcon icon={CircleNotch} size={22} className="animate-spin text-white/70" active />
       </div>
     );
   }
@@ -361,9 +362,9 @@ function ScreenshotOverlay({
             )}
           >
             {busy ? (
-              <Loader2 className="h-7 w-7 animate-spin" />
+              <PhIcon icon={CircleNotch} size={26} className="animate-spin" active />
             ) : (
-              <Monitor className="h-7 w-7" />
+              <PhIcon icon={Monitor} size={26} />
             )}
           </div>
           <div className="rounded-full bg-black/55 px-3 py-1 text-xs">

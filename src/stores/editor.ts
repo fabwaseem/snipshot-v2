@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 import type {
   Annotation,
   CustomDimensions,
@@ -70,7 +69,7 @@ interface EditorState {
 
 const TOOL_DEFAULTS = {
   activeTool: "select" as EditorTool,
-  strokeColor: "#ff8a4c",
+  strokeColor: "#e8a04a",
   strokeWidth: 4,
   fontSize: 32,
   fontStyle: "normal" as const,
@@ -100,131 +99,105 @@ function pushHistory(annotations: Annotation[], history: Annotation[][]) {
   return [...history.slice(-40), annotations.map((a) => ({ ...a }))];
 }
 
-export const useEditorStore = create<EditorState>()(
-  persist(
-    (set, get) => ({
+export const useEditorStore = create<EditorState>()((set, get) => ({
+  ...FRAME_DEFAULTS,
+  ...TOOL_DEFAULTS,
+  annotations: [],
+  selectedId: null,
+  history: [],
+  future: [],
+  setPadding: (padding) => set({ padding }),
+  setCornerRadius: (cornerRadius) => set({ cornerRadius }),
+  setFrameRoundness: (frameRoundness) => set({ frameRoundness }),
+  setShadowSize: (shadowSize) => set({ shadowSize }),
+  setMockupStyle: (mockupStyle) => set({ mockupStyle }),
+  setShadowMode: (shadowMode) => set({ shadowMode }),
+  setShadowOpacity: (shadowOpacity) => set({ shadowOpacity }),
+  setLightPos: (lightPos) => set({ lightPos }),
+  setHideMockup: (hideMockup) => set({ hideMockup }),
+  setNoiseOpacity: (noiseOpacity) => set({ noiseOpacity }),
+  setWatermarkEnabled: (watermarkEnabled) => set({ watermarkEnabled }),
+  setWatermarkText: (watermarkText) => set({ watermarkText }),
+  setScene: (scene) => set({ scene }),
+  setBackgroundColor: (backgroundColor) => set({ backgroundColor }),
+  setOutputRatio: (outputRatio) =>
+    set({ outputRatio, customDimensions: null }),
+  setCustomDimensions: (customDimensions) => set({ customDimensions }),
+  setActiveTool: (activeTool) => set({ activeTool }),
+  setStrokeColor: (strokeColor) => set({ strokeColor }),
+  setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
+  setFontSize: (fontSize) => set({ fontSize }),
+  setFontStyle: (fontStyle) => set({ fontStyle }),
+  setSelectedId: (selectedId) => set({ selectedId }),
+  addAnnotation: (a) => {
+    const { annotations, history } = get();
+    const next = [...annotations, a];
+    set({
+      annotations: next,
+      history: pushHistory(annotations, history),
+      future: [],
+      selectedId: a.id,
+      activeTool: "select",
+    });
+  },
+  updateAnnotation: (id, patch) => {
+    const { annotations, history } = get();
+    set({
+      history: pushHistory(annotations, history),
+      future: [],
+      annotations: annotations.map((a) =>
+        a.id === id ? { ...a, ...patch } : a,
+      ),
+    });
+  },
+  removeSelected: () => {
+    const { selectedId, annotations, history } = get();
+    if (!selectedId) return;
+    set({
+      history: pushHistory(annotations, history),
+      future: [],
+      annotations: annotations.filter((a) => a.id !== selectedId),
+      selectedId: null,
+    });
+  },
+  clearAnnotations: () => {
+    const { annotations, history } = get();
+    set({
+      history: pushHistory(annotations, history),
+      future: [],
+      annotations: [],
+      selectedId: null,
+    });
+  },
+  undo: () => {
+    const { history, annotations, future } = get();
+    if (!history.length) return;
+    const prev = history[history.length - 1];
+    set({
+      history: history.slice(0, -1),
+      future: [annotations, ...future],
+      annotations: prev,
+      selectedId: null,
+    });
+  },
+  redo: () => {
+    const { future, annotations, history } = get();
+    if (!future.length) return;
+    const [next, ...rest] = future;
+    set({
+      future: rest,
+      history: pushHistory(annotations, history),
+      annotations: next,
+      selectedId: null,
+    });
+  },
+  resetEditor: () =>
+    set({
       ...FRAME_DEFAULTS,
       ...TOOL_DEFAULTS,
       annotations: [],
       selectedId: null,
       history: [],
       future: [],
-      setPadding: (padding) => set({ padding }),
-      setCornerRadius: (cornerRadius) => set({ cornerRadius }),
-      setFrameRoundness: (frameRoundness) => set({ frameRoundness }),
-      setShadowSize: (shadowSize) => set({ shadowSize }),
-      setMockupStyle: (mockupStyle) => set({ mockupStyle }),
-      setShadowMode: (shadowMode) => set({ shadowMode }),
-      setShadowOpacity: (shadowOpacity) => set({ shadowOpacity }),
-      setLightPos: (lightPos) => set({ lightPos }),
-      setHideMockup: (hideMockup) => set({ hideMockup }),
-      setNoiseOpacity: (noiseOpacity) => set({ noiseOpacity }),
-      setWatermarkEnabled: (watermarkEnabled) => set({ watermarkEnabled }),
-      setWatermarkText: (watermarkText) => set({ watermarkText }),
-      setScene: (scene) => set({ scene }),
-      setBackgroundColor: (backgroundColor) => set({ backgroundColor }),
-      setOutputRatio: (outputRatio) =>
-        set({ outputRatio, customDimensions: null }),
-      setCustomDimensions: (customDimensions) => set({ customDimensions }),
-      setActiveTool: (activeTool) => set({ activeTool }),
-      setStrokeColor: (strokeColor) => set({ strokeColor }),
-      setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
-      setFontSize: (fontSize) => set({ fontSize }),
-      setFontStyle: (fontStyle) => set({ fontStyle }),
-      setSelectedId: (selectedId) => set({ selectedId }),
-      addAnnotation: (a) => {
-        const { annotations, history } = get();
-        const next = [...annotations, a];
-        set({
-          annotations: next,
-          history: pushHistory(annotations, history),
-          future: [],
-          selectedId: a.id,
-          activeTool: "select",
-        });
-      },
-      updateAnnotation: (id, patch) => {
-        const { annotations, history } = get();
-        set({
-          history: pushHistory(annotations, history),
-          future: [],
-          annotations: annotations.map((a) =>
-            a.id === id ? { ...a, ...patch } : a,
-          ),
-        });
-      },
-      removeSelected: () => {
-        const { selectedId, annotations, history } = get();
-        if (!selectedId) return;
-        set({
-          history: pushHistory(annotations, history),
-          future: [],
-          annotations: annotations.filter((a) => a.id !== selectedId),
-          selectedId: null,
-        });
-      },
-      clearAnnotations: () => {
-        const { annotations, history } = get();
-        set({
-          history: pushHistory(annotations, history),
-          future: [],
-          annotations: [],
-          selectedId: null,
-        });
-      },
-      undo: () => {
-        const { history, annotations, future } = get();
-        if (!history.length) return;
-        const prev = history[history.length - 1];
-        set({
-          history: history.slice(0, -1),
-          future: [annotations, ...future],
-          annotations: prev,
-          selectedId: null,
-        });
-      },
-      redo: () => {
-        const { future, annotations, history } = get();
-        if (!future.length) return;
-        const [next, ...rest] = future;
-        set({
-          future: rest,
-          history: pushHistory(annotations, history),
-          annotations: next,
-          selectedId: null,
-        });
-      },
-      // Frame settings (padding/background/etc.) intentionally survive new
-      // captures — matches Snipshot v1 behavior.
-      resetEditor: () =>
-        set({
-          ...TOOL_DEFAULTS,
-          annotations: [],
-          selectedId: null,
-          history: [],
-          future: [],
-          customDimensions: null,
-          hideMockup: false,
-        }),
     }),
-    {
-      name: "snipshot-editor",
-      partialize: (s) => ({
-        padding: s.padding,
-        cornerRadius: s.cornerRadius,
-        frameRoundness: s.frameRoundness,
-        shadowSize: s.shadowSize,
-        backgroundColor: s.backgroundColor,
-        outputRatio: s.outputRatio,
-        mockupStyle: s.mockupStyle,
-        shadowMode: s.shadowMode,
-        shadowOpacity: s.shadowOpacity,
-        lightPos: s.lightPos,
-        noiseOpacity: s.noiseOpacity,
-        watermarkEnabled: s.watermarkEnabled,
-        watermarkText: s.watermarkText,
-        scene: s.scene,
-      }),
-    },
-  ),
-);
+}));
