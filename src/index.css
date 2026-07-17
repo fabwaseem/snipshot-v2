@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-bg: #0a0c10;
+  --color-bg-elevated: rgba(255, 138, 76, 0.06);
+  --color-bg-panel: rgba(14, 18, 26, 0.78);
+  --color-border: rgba(255, 196, 150, 0.12);
+  --color-border-strong: rgba(255, 196, 150, 0.22);
+  --color-muted: #8b909c;
+  --color-fg: #f4f1ec;
+  --color-accent: #ff8a4c;
+  --color-accent-2: #ffc496;
+  --color-accent-soft: rgba(255, 138, 76, 0.16);
+  --color-accent-ink: #1a0e08;
+  --color-danger: #ff6b7a;
+  --glass-blur: 28px;
+  --radius-glass: 10px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-fg);
+  background:
+    radial-gradient(900px 520px at 8% -10%, rgba(255, 138, 76, 0.16), transparent 55%),
+    radial-gradient(760px 440px at 95% 5%, rgba(255, 110, 64, 0.1), transparent 50%),
+    radial-gradient(640px 480px at 50% 110%, rgba(180, 70, 40, 0.12), transparent 48%),
+    linear-gradient(180deg, #12161f 0%, #0a0c10 100%);
+  overflow: hidden;
+  user-select: none;
+}
+
+#root {
+  overflow: hidden;
+}
+
+/* Transparent window-pick overlay: the OS window is transparent, so nothing
+   may paint a background. */
+html.overlay-transparent,
+html.overlay-transparent body,
+html.overlay-transparent #root {
+  background: transparent !important;
+}
+
+.glass {
+  background: var(--color-bg-panel);
+  border: 1px solid var(--color-border);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border-radius: var(--radius-glass);
+}
+
+.glass-chip {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--color-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.glass-strong {
+  background: rgba(14, 18, 26, 0.9);
+  border: 1px solid var(--color-border-strong);
+  backdrop-filter: blur(32px);
+  -webkit-backdrop-filter: blur(32px);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 196, 150, 0.22);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}

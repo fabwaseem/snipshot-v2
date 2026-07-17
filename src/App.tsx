@@ -1,51 +1,179 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
-import "./App.css";
+import { useCallback, useEffect, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event";
+import { Toaster } from "react-hot-toast";
+import { TitleBar } from "@/components/TitleBar";
+import { CaptureHome } from "@/components/CaptureHome";
+import { EditorView } from "@/components/EditorView";
+import { WindowPicker } from "@/components/WindowPicker";
+import { CaptureOverlay } from "@/components/CaptureOverlay";
+import { SettingsModal } from "@/components/SettingsModal";
+import { api } from "@/lib/api";
+import { notify } from "@/lib/toast";
+import { useAppStore } from "@/stores/app";
+import { useEditorStore } from "@/stores/editor";
+import type { CaptureResult } from "@/types";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+type OverlayBoot = {
+  mode: "region" | "pick" | "window";
+  displayIndex: number;
+} | null;
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
+function parseOverlayBoot(): OverlayBoot {
+  const label = getCurrentWindow().label;
+  if (!label.startsWith("overlay-")) return null;
+  const fromLabel = Number.parseInt(label.slice("overlay-".length), 10);
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const mode = q.get("mode");
+    const display = Number.parseInt(q.get("display") ?? "", 10);
+    if (mode === "region" || mode === "pick" || mode === "window") {
+      return {
+        mode,
+        displayIndex: Number.isNaN(display)
+          ? Number.isNaN(fromLabel)
+            ? 0
+            : fromLabel
+          : display,
+      };
+    }
+  } catch {
+    /* ignore */
+  }
+  return { mode: "pick", displayIndex: Number.isNaN(fromLabel) ? 0 : fromLabel };
+}
+
+export default function App() {
+  const view = useAppStore((s) => s.view);
+  const setView = useAppStore((s) => s.setView);
+  const setScreenshot = useAppStore((s) => s.setScreenshot);
+  const config = useAppStore((s) => s.config);
+  const updateQuickSave = useAppStore((s) => s.updateQuickSave);
+  const resetEditor = useEditorStore((s) => s.resetEditor);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [overlayBoot] = useState<OverlayBoot>(() => parseOverlayBoot());
+
+  const startFullscreenOverlays = useCallback(async () => {
+    try {
+      await api.startDisplayPicker();
+    } catch (e) {
+      await api.showMain().catch(() => undefined);
+      notify.error(e instanceof Error ? e.message : String(e));
+    }
+  }, []);
+
+  const startRegionOverlays = useCallback(async () => {
+    try {
+      await api.startRegionOverlays();
+    } catch (e) {
+      await api.showMain().catch(() => undefined);
+      notify.error(e instanceof Error ? e.message : String(e));
+    }
+  }, []);
+
+  const startWindowOverlays = useCallback(async () => {
+    try {
+      await api.startWindowOverlays();
+    } catch (e) {
+      await api.showMain().catch(() => undefined);
+      notify.error(e instanceof Error ? e.message : String(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    let unlisten: (() => void)[] = [];
+
+    (async () => {
+      if (overlayBoot) {
+        setReady(true);
+        return;
+      }
+
+      if (!config.quickSave.folder) {
+        try {
+          const folder = await api.defaultSaveFolder();
+          updateQuickSave({ folder });
+        } catch {
+          /* ignore */
+        }
+      }
+
+      try {
+        await api.registerHotkeys(config.hotkeys);
+      } catch (e) {
+        console.warn("Hotkey registration failed", e);
+      }
+
+      unlisten.push(
+        await listen("hotkey:fullscreen", () => {
+          void startFullscreenOverlays();
+        }),
+      );
+      unlisten.push(
+        await listen("hotkey:region", () => {
+          void startRegionOverlays();
+        }),
+      );
+      unlisten.push(
+        await listen("hotkey:window", () => {
+          void startWindowOverlays();
+        }),
+      );
+      unlisten.push(
+        await listen<CaptureResult>("capture-ready", (e) => {
+          resetEditor();
+          setScreenshot(e.payload);
+          notify.success("Captured");
+        }),
+      );
+
+      setReady(true);
+    })();
+
+    return () => unlisten.forEach((u) => u());
+  }, [
+    config.hotkeys,
+    config.quickSave.folder,
+    overlayBoot,
+    resetEditor,
+    setScreenshot,
+    setView,
+    startFullscreenOverlays,
+    startRegionOverlays,
+    startWindowOverlays,
+    updateQuickSave,
+  ]);
+
+  if (!ready) {
+    return <div className="h-full w-full bg-[#0a0c10]" />;
+  }
+
+  if (overlayBoot) {
+    return (
+      <CaptureOverlay
+        mode={overlayBoot.mode}
+        displayIndex={overlayBoot.displayIndex}
+      />
+    );
   }
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
-
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+    <div className="flex h-full flex-col">
+      <TitleBar onSettings={() => setSettingsOpen(true)} />
+      <div className="min-h-0 flex-1">
+        {view === "editor" && <EditorView />}
+        {view === "windows" && <WindowPicker />}
+        {(view === "home" || view === "displays" || view === "overlay" || !view) && (
+          <CaptureHome
+            onFullscreen={startFullscreenOverlays}
+            onRegion={startRegionOverlays}
+            onWindow={startWindowOverlays}
+          />
+        )}
       </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <Toaster position="bottom-right" />
+    </div>
   );
 }
-
-export default App;

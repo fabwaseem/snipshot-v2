@@ -1,7 +1,30 @@
-# Tauri + React + Typescript
+# Snipshot
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+Modern screenshot and annotation tool built with **Tauri 2 + React**. Successor to the Wails-based Snipshot.
 
-## Recommended IDE Setup
+## Features
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+- **Fullscreen / region / window** capture (Windows via `xcap`)
+- **Annotation editor** — rectangle, ellipse, arrow, line, text, spotlight
+- **Framing** — padding, corner radius, shadow, background, aspect ratios
+- **Export** — copy to clipboard, quick save, Save As (PNG/JPEG)
+- **System tray** + global hotkeys
+- Glass UI with settings for hotkeys, save folder, and export format
+
+## Develop
+
+```bash
+pnpm install
+pnpm tauri dev
+```
+
+## Build
+
+```bash
+pnpm tauri build
+```
+
+## Stack
+
+- Tauri 2, React 19, Tailwind CSS 4, Zustand, Konva
+- Rust: `xcap`, `arboard`, `image`
