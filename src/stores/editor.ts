@@ -12,6 +12,11 @@ import {
   type StyleTuning,
 } from "@/lib/mockup-style";
 import { DEFAULT_WATERMARK } from "@/lib/watermark";
+import {
+  DEFAULT_SHADOW_SCENE_ID,
+  SHADOW_SCENE_DEFAULTS,
+} from "@/lib/shadow-scenes";
+import { DEFAULT_SHAPE_PACK } from "@/lib/shape-scenes";
 import type {
   Annotation,
   CustomDimensions,
@@ -44,6 +49,10 @@ interface EditorState {
   bgBlur: number;
   watermark: WatermarkConfig;
   scene: SceneType;
+  sceneShadowId: string;
+  sceneShadowOpacity: number;
+  shapePack: string;
+  shapeLayout: number;
   activeTool: EditorTool;
   annotations: Annotation[];
   selectedId: string | null;
@@ -71,6 +80,10 @@ interface EditorState {
   setBgBlur: (n: number) => void;
   updateWatermark: (patch: Partial<WatermarkConfig>) => void;
   setScene: (s: SceneType) => void;
+  setSceneShadowId: (id: string) => void;
+  setSceneShadowOpacity: (n: number) => void;
+  setShapePack: (pack: string) => void;
+  setShapeLayout: (n: number) => void;
   setBackgroundColor: (c: string) => void;
   setOutputRatio: (r: OutputRatio) => void;
   setCustomDimensions: (d: CustomDimensions | null) => void;
@@ -120,6 +133,10 @@ const FRAME_DEFAULTS = {
   bgBlur: 0,
   watermark: { ...DEFAULT_WATERMARK },
   scene: "none" as SceneType,
+  sceneShadowId: DEFAULT_SHADOW_SCENE_ID,
+  sceneShadowOpacity: SHADOW_SCENE_DEFAULTS.opacity,
+  shapePack: DEFAULT_SHAPE_PACK,
+  shapeLayout: 0,
 };
 
 const stack = new HistoryStack(80);
@@ -244,6 +261,25 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     setScene: (scene) => {
       if (get().scene === scene) return;
       commit({ scene });
+    },
+    setSceneShadowId: (sceneShadowId) => {
+      if (get().sceneShadowId === sceneShadowId) return;
+      commit({ sceneShadowId });
+    },
+    setSceneShadowOpacity: (sceneShadowOpacity) => {
+      if (get().sceneShadowOpacity === sceneShadowOpacity) return;
+      commit(
+        { sceneShadowOpacity },
+        { coalesceKey: "sceneShadowOpacity" },
+      );
+    },
+    setShapePack: (shapePack) => {
+      if (get().shapePack === shapePack) return;
+      commit({ shapePack });
+    },
+    setShapeLayout: (shapeLayout) => {
+      if (get().shapeLayout === shapeLayout) return;
+      commit({ shapeLayout });
     },
     setBackgroundColor: (backgroundColor) => {
       if (get().backgroundColor === backgroundColor) return;

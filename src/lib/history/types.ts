@@ -34,6 +34,14 @@ export interface EditorSnapshot {
   bgBlur: number;
   watermark: WatermarkConfig;
   scene: SceneType;
+  /** Active shadow overlay id when scene === "shadow". */
+  sceneShadowId: string;
+  /** 0–100 opacity for the shadow overlay. */
+  sceneShadowOpacity: number;
+  /** 3D shape pack when scene === "shapes". */
+  shapePack: string;
+  /** Index into SHAPE_LAYOUTS. */
+  shapeLayout: number;
   annotations: Annotation[];
 }
 

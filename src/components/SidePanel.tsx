@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  DotsThree,
   Eye,
   EyeSlash,
+  Shuffle,
   Sparkle,
   UploadSimple,
 } from "@phosphor-icons/react";
 import { FramePicker } from "@/components/FramePicker";
 import { WatermarkButton } from "@/components/WatermarkButton";
+import { ShapeLayoutPreview } from "@/components/preview/ShapeSceneLayer";
 import { Button } from "@/components/ui/button";
 import { PhIcon } from "@/components/ui/icon";
 import {
@@ -42,6 +45,21 @@ import {
   STYLE_CONTROL_LABELS,
   STYLE_CONTROLS,
 } from "@/lib/mockup-style";
+import {
+  DEFAULT_SHADOW_SCENE_ID,
+  SHADOW_SCENE_COLLAPSED_COUNT,
+  SHADOW_SCENE_IDS,
+  shadowSceneThumb,
+} from "@/lib/shadow-scenes";
+import {
+  DEFAULT_SHAPE_PACK,
+  isShapePack,
+  SHAPE_LAYOUT_PREVIEWS,
+  SHAPE_LAYOUTS,
+  SHAPE_PACKS,
+  shapePackThumb,
+  type ShapePackId,
+} from "@/lib/shape-scenes";
 import { calculateOutputDimensions, cn, dataUrlFromCapture } from "@/lib/utils";
 import type {
   CaptureResult,
@@ -740,8 +758,12 @@ const SCENES: { id: SceneType; label: string; preview: React.ReactNode }[] = [
     label: "Shadow",
     preview: (
       <div className="relative h-full w-full overflow-hidden bg-gradient-to-br from-[#3a4258] to-[#12151f]">
-        <div className="absolute -left-1 top-0 h-[150%] w-3 rotate-[24deg] bg-black/35" />
-        <div className="absolute left-4 top-0 h-[150%] w-2 rotate-[24deg] bg-black/25" />
+        <img
+          src={shadowSceneThumb(DEFAULT_SHADOW_SCENE_ID)}
+          alt=""
+          className="h-full w-full object-cover opacity-80"
+          draggable={false}
+        />
       </div>
     ),
   },
@@ -749,18 +771,181 @@ const SCENES: { id: SceneType; label: string; preview: React.ReactNode }[] = [
     id: "shapes",
     label: "Shapes",
     preview: (
-      <div className="relative h-full w-full overflow-hidden bg-gradient-to-br from-[#3a4258] to-[#12151f]">
-        <div className="absolute -left-2 -top-2 h-7 w-7 rounded-full bg-white/25" />
-        <div className="absolute -bottom-3 -right-2 h-8 w-8 rounded-full bg-black/30" />
-        <div className="absolute right-3 top-1 h-3.5 w-3.5 rotate-12 rounded-[3px] bg-white/20" />
+      <div className="relative h-full w-full overflow-hidden bg-gradient-to-br from-[#2a3144] to-[#12151f]">
+        <ShapeLayoutPreview
+          pack={DEFAULT_SHAPE_PACK}
+          layout={SHAPE_LAYOUT_PREVIEWS[0]!}
+        />
       </div>
     ),
   },
 ];
 
+function ShadowScenePicker() {
+  const sceneShadowId = useEditorStore((s) => s.sceneShadowId);
+  const setSceneShadowId = useEditorStore((s) => s.setSceneShadowId);
+  const sceneShadowOpacity = useEditorStore((s) => s.sceneShadowOpacity);
+  const setSceneShadowOpacity = useEditorStore((s) => s.setSceneShadowOpacity);
+  const [expanded, setExpanded] = useState(false);
+
+  const visibleIds = useMemo(() => {
+    if (expanded) return [...SHADOW_SCENE_IDS];
+    const base = [...SHADOW_SCENE_IDS.slice(0, SHADOW_SCENE_COLLAPSED_COUNT)];
+    if (base.includes(sceneShadowId as (typeof SHADOW_SCENE_IDS)[number])) {
+      return base;
+    }
+    return [
+      sceneShadowId,
+      ...base.slice(0, SHADOW_SCENE_COLLAPSED_COUNT - 1),
+    ];
+  }, [expanded, sceneShadowId]);
+
+  return (
+    <div className="space-y-2">
+      <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--color-faint)]">
+        Shadow scene
+      </div>
+      <div className="grid grid-cols-3 gap-1">
+        {visibleIds.map((id) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSceneShadowId(id)}
+            className={cn(
+              "overflow-hidden rounded-[var(--radius-sm)] border transition-colors",
+              sceneShadowId === id
+                ? "border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]"
+                : "border-[var(--color-border)] hover:border-[var(--color-border-strong)]",
+            )}
+          >
+            <div
+              className="relative bg-[var(--color-inset)]"
+              style={{ aspectRatio: "16 / 9" }}
+            >
+              <img
+                src={shadowSceneThumb(id)}
+                alt=""
+                className="h-full w-full object-cover"
+                loading="lazy"
+                draggable={false}
+              />
+            </div>
+          </button>
+        ))}
+
+        {!expanded && (
+          <button
+            type="button"
+            title="Show all shadows"
+            onClick={() => setExpanded(true)}
+            className="overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-border)] transition-colors hover:border-[var(--color-border-strong)]"
+          >
+            <div
+              className="flex items-center justify-center bg-[var(--color-inset)] text-[var(--color-muted)]"
+              style={{ aspectRatio: "16 / 9" }}
+            >
+              <PhIcon icon={DotsThree} size={20} weight="bold" />
+            </div>
+          </button>
+        )}
+      </div>
+
+      {expanded && (
+        <button
+          type="button"
+          className="w-full text-center text-[10px] text-[var(--color-muted)] hover:text-[var(--color-fg)]"
+          onClick={() => setExpanded(false)}
+        >
+          Show less
+        </button>
+      )}
+
+      <Slider
+        label="Opacity"
+        value={sceneShadowOpacity}
+        min={0}
+        max={100}
+        unit="%"
+        onChange={setSceneShadowOpacity}
+        compact
+      />
+    </div>
+  );
+}
+
+function ShapeScenePicker() {
+  const shapePackRaw = useEditorStore((s) => s.shapePack);
+  const setShapePack = useEditorStore((s) => s.setShapePack);
+  const shapeLayout = useEditorStore((s) => s.shapeLayout);
+  const setShapeLayout = useEditorStore((s) => s.setShapeLayout);
+
+  const pack: ShapePackId = isShapePack(shapePackRaw)
+    ? shapePackRaw
+    : DEFAULT_SHAPE_PACK;
+  const layoutCount = SHAPE_LAYOUTS.length;
+  const index =
+    ((shapeLayout % layoutCount) + layoutCount) % layoutCount;
+
+  const randomizeLayout = () => {
+    if (layoutCount <= 1) return;
+    // Pick a different layout; keep the current pack.
+    let next = Math.floor(Math.random() * (layoutCount - 1));
+    if (next >= index) next += 1;
+    setShapeLayout(next);
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--color-faint)]">
+        Shapes scene
+      </div>
+
+      <div className="grid grid-cols-4 gap-1">
+        {SHAPE_PACKS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            title={id}
+            onClick={() => setShapePack(id)}
+            className={cn(
+              "overflow-hidden rounded-[var(--radius-sm)] border transition-colors",
+              pack === id
+                ? "border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]"
+                : "border-[var(--color-border)] hover:border-[var(--color-border-strong)]",
+            )}
+          >
+            <div
+              className="bg-[var(--color-inset)]"
+              style={{ aspectRatio: "1 / 1" }}
+            >
+              <img
+                src={shapePackThumb(id)}
+                alt=""
+                className="h-full w-full object-contain p-1"
+                loading="lazy"
+                draggable={false}
+              />
+            </div>
+          </button>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        onClick={randomizeLayout}
+        className="flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-inset)] px-2 py-1.5 text-[11px] font-medium text-[var(--color-muted)] transition-colors hover:border-[var(--color-border-strong)] hover:text-[var(--color-fg)]"
+      >
+        <PhIcon icon={Shuffle} size={14} weight="bold" />
+        Randomize positions
+      </button>
+    </div>
+  );
+}
+
 function SceneSection() {
   const scene = useEditorStore((s) => s.scene);
   const setScene = useEditorStore((s) => s.setScene);
+
   return (
     <Section label="Scene">
       <div className="grid grid-cols-3 gap-1">
@@ -769,13 +954,15 @@ function SceneSection() {
             key={s.id}
             active={scene === s.id}
             label={s.label}
-            aspect="16/10"
+            aspect="16/9"
             onClick={() => setScene(s.id)}
           >
             {s.preview}
           </ChoiceTile>
         ))}
       </div>
+      {scene === "shadow" && <ShadowScenePicker />}
+      {scene === "shapes" && <ShapeScenePicker />}
     </Section>
   );
 }

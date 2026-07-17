@@ -59,6 +59,10 @@ export function captureSnapshot(state: SnapshotSource): EditorSnapshot {
     bgBlur: state.bgBlur,
     watermark: state.watermark,
     scene: state.scene,
+    sceneShadowId: state.sceneShadowId,
+    sceneShadowOpacity: state.sceneShadowOpacity,
+    shapePack: state.shapePack,
+    shapeLayout: state.shapeLayout,
     annotations: state.annotations,
   });
 }

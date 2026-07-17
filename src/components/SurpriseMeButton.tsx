@@ -34,6 +34,10 @@ function applySurpriseLook(look: SurpriseLook) {
     noiseOpacity: look.noiseOpacity,
     bgBlur: look.bgBlur,
     scene: look.scene,
+    sceneShadowId: look.sceneShadowId,
+    sceneShadowOpacity: look.sceneShadowOpacity,
+    shapePack: look.shapePack,
+    shapeLayout: look.shapeLayout,
     watermark: look.watermark,
   });
 }

@@ -8,6 +8,17 @@ import {
   type StyleTuning,
 } from "@/lib/mockup-style";
 import { DEFAULT_WATERMARK } from "@/lib/watermark";
+import {
+  DEFAULT_SHADOW_SCENE_ID,
+  SHADOW_SCENE_DEFAULTS,
+  SHADOW_SCENE_IDS,
+} from "@/lib/shadow-scenes";
+import {
+  DEFAULT_SHAPE_PACK,
+  SHAPE_LAYOUTS,
+  SHAPE_PACKS,
+  type ShapePackId,
+} from "@/lib/shape-scenes";
 import type {
   CaptureResult,
   LightPosition,
@@ -43,6 +54,10 @@ export interface SurpriseLook {
   noiseOpacity: number;
   bgBlur: number;
   scene: SceneType;
+  sceneShadowId: string;
+  sceneShadowOpacity: number;
+  shapePack: ShapePackId;
+  shapeLayout: number;
   watermark: WatermarkConfig;
 }
 
@@ -394,6 +409,10 @@ export function lookFingerprint(look: SurpriseLook): string {
     look.mockupStyle,
     look.shadowMode,
     look.scene,
+    look.sceneShadowId,
+    look.sceneShadowOpacity,
+    look.shapePack,
+    look.shapeLayout,
     look.padding,
     look.cornerRadius,
     look.frameRoundness,
@@ -489,6 +508,16 @@ export function generateSurpriseLook(
       noiseOpacity: noise,
       bgBlur: rng() < 0.35 ? rangeInt(rng, 8, 45) : 0,
       scene,
+      sceneShadowId:
+        scene === "shadow" ? pick(rng, [...SHADOW_SCENE_IDS]) : DEFAULT_SHADOW_SCENE_ID,
+      sceneShadowOpacity:
+        scene === "shadow"
+          ? rangeInt(rng, 35, 70)
+          : SHADOW_SCENE_DEFAULTS.opacity,
+      shapePack:
+        scene === "shapes" ? pick(rng, [...SHAPE_PACKS]) : DEFAULT_SHAPE_PACK,
+      shapeLayout:
+        scene === "shapes" ? rangeInt(rng, 0, SHAPE_LAYOUTS.length - 1) : 0,
       watermark: { ...DEFAULT_WATERMARK },
     };
 
@@ -515,6 +544,10 @@ export function generateSurpriseLook(
     noiseOpacity: 0,
     bgBlur: 0,
     scene: pick(rng, SCENES),
+    sceneShadowId: DEFAULT_SHADOW_SCENE_ID,
+    sceneShadowOpacity: SHADOW_SCENE_DEFAULTS.opacity,
+    shapePack: DEFAULT_SHAPE_PACK,
+    shapeLayout: 0,
     watermark: { ...DEFAULT_WATERMARK },
   };
 }

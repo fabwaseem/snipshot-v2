@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useEditorStore } from "@/stores/editor";
 import { calculateOutputDimensions, cn, dataUrlFromCapture } from "@/lib/utils";
 import { detectBackgroundType } from "@/lib/background";
+import { isShapePack, type ShapePackId } from "@/lib/shape-scenes";
 import { AnnotationLayer } from "./AnnotationLayer";
 import { Mockup } from "./Mockup";
-import { SceneLayer } from "./SceneLayer";
+import { ShapeSceneObjects } from "./ShapeSceneLayer";
+import { ShadowSceneOverlay } from "./ShadowSceneOverlay";
 import { WatermarkLayer } from "./WatermarkLayer";
 import { shadowCss } from "./shadow";
 import type { CaptureResult } from "@/types";
@@ -40,6 +42,13 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
   const bgBlur = useEditorStore((s) => s.bgBlur);
   const watermark = useEditorStore((s) => s.watermark);
   const scene = useEditorStore((s) => s.scene);
+  const sceneShadowId = useEditorStore((s) => s.sceneShadowId);
+  const sceneShadowOpacity = useEditorStore((s) => s.sceneShadowOpacity);
+  const shapePack = useEditorStore((s) => s.shapePack);
+  const shapeLayout = useEditorStore((s) => s.shapeLayout);
+  const activeShapePack: ShapePackId = isShapePack(shapePack)
+    ? shapePack
+    : "glass-blue";
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState({ w: 800, h: 600 });
@@ -154,8 +163,6 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
             />
           )}
 
-          <SceneLayer scene={scene} width={totalWidth} height={totalHeight} />
-
           {noiseOpacity > 0 && (
             <div
               aria-hidden
@@ -172,17 +179,49 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
             />
           )}
 
-          {!hideMockup && (
-            <Mockup
-              src={src}
-              style={mockupStyle}
-              x={imgX}
-              y={imgY}
-              width={drawW}
-              height={drawH}
-              radius={cornerRadius}
-              shadow={shadow}
-              tuning={styleTuning[mockupStyle]}
+          {/* Mockup + optional shape scene share one stacking context */}
+          <div
+            style={{
+              position: "absolute",
+              left: imgX,
+              top: imgY,
+              width: drawW,
+              height: drawH,
+              overflow: "visible",
+              isolation: "isolate",
+            }}
+          >
+            {!hideMockup && (
+              <div style={{ position: "relative", zIndex: 1 }}>
+                <Mockup
+                  src={src}
+                  style={mockupStyle}
+                  x={0}
+                  y={0}
+                  width={drawW}
+                  height={drawH}
+                  radius={cornerRadius}
+                  shadow={shadow}
+                  tuning={styleTuning[mockupStyle]}
+                />
+              </div>
+            )}
+            {scene === "shapes" && (
+              <ShapeSceneObjects
+                pack={activeShapePack}
+                layoutIndex={shapeLayout}
+                width={drawW}
+                height={drawH}
+              />
+            )}
+          </div>
+
+          {scene === "shadow" && (
+            <ShadowSceneOverlay
+              id={sceneShadowId}
+              opacity={sceneShadowOpacity}
+              frameWidth={totalWidth}
+              frameHeight={totalHeight}
             />
           )}
 
