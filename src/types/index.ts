@@ -69,6 +69,8 @@ export interface Annotation {
   stroke: string;
   strokeWidth: number;
   fill?: string;
+  fillColor?: string;
+  borderRadius?: number;
   opacity?: number;
   points?: number[];
   text?: string;

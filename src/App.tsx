@@ -9,6 +9,7 @@ import { WindowPicker } from "@/components/WindowPicker";
 import { CaptureOverlay } from "@/components/CaptureOverlay";
 import { SettingsModal } from "@/components/SettingsModal";
 import { api } from "@/lib/api";
+import { importImageFromDialog } from "@/lib/import-image";
 import { notify } from "@/lib/toast";
 import { useAppStore } from "@/stores/app";
 import { useEditorStore } from "@/stores/editor";
@@ -81,6 +82,34 @@ export default function App() {
     }
   }, []);
 
+  const importImage = useCallback(async () => {
+    try {
+      const shot = await importImageFromDialog();
+      if (!shot) return;
+      const editor = useEditorStore.getState();
+      editor.clearAnnotations();
+      editor.setSelectedId(null);
+      editor.setActiveTool("select");
+      setScreenshot(shot);
+      notify.success("Image imported");
+    } catch (e) {
+      notify.error(e instanceof Error ? e.message : String(e));
+    }
+  }, [setScreenshot]);
+
+  // Ctrl+O opens an image anywhere in the app.
+  useEffect(() => {
+    if (overlayBoot) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        void importImage();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [importImage, overlayBoot]);
+
   useEffect(() => {
     let unlisten: (() => void)[] = [];
 
@@ -124,7 +153,14 @@ export default function App() {
         await listen<CaptureResult>("capture-ready", (e) => {
           resetEditor();
           setScreenshot(e.payload);
-          notify.success("Captured");
+          if (useAppStore.getState().config.export.autoCopyToClipboard) {
+            api
+              .copyImageClipboard(e.payload.data)
+              .then(() => notify.success("Captured — copied to clipboard"))
+              .catch(() => notify.success("Captured"));
+          } else {
+            notify.success("Captured");
+          }
         }),
       );
 
@@ -169,6 +205,7 @@ export default function App() {
             onFullscreen={startFullscreenOverlays}
             onRegion={startRegionOverlays}
             onWindow={startWindowOverlays}
+            onImport={importImage}
           />
         )}
       </div>

@@ -3,6 +3,7 @@ import {
   Monitor,
   Crop,
   AppWindow,
+  ImagePlus,
   Loader2,
   Keyboard,
 } from "lucide-react";
@@ -39,9 +40,10 @@ interface CaptureHomeProps {
   onFullscreen: () => Promise<void>;
   onRegion: () => Promise<void>;
   onWindow: () => Promise<void>;
+  onImport: () => Promise<void>;
 }
 
-export function CaptureHome({ onFullscreen, onRegion, onWindow }: CaptureHomeProps) {
+export function CaptureHome({ onFullscreen, onRegion, onWindow, onImport }: CaptureHomeProps) {
   const [busy, setBusy] = useState<string | null>(null);
 
   async function run(id: "fullscreen" | "region" | "window") {
@@ -119,14 +121,24 @@ export function CaptureHome({ onFullscreen, onRegion, onWindow }: CaptureHomePro
         Global hotkeys work while Snipshot is in the tray
       </div>
 
-      <Button
-        variant="secondary"
-        className="mt-6"
-        disabled={!!busy}
-        onClick={() => run("fullscreen")}
-      >
-        Quick capture
-      </Button>
+      <div className="mt-6 flex items-center gap-2">
+        <Button
+          variant="secondary"
+          disabled={!!busy}
+          onClick={() => run("fullscreen")}
+        >
+          Quick capture
+        </Button>
+        <Button
+          variant="ghost"
+          disabled={!!busy}
+          title="Open an image to frame and annotate (Ctrl+O)"
+          onClick={() => void onImport()}
+        >
+          <ImagePlus className="h-4 w-4" />
+          Open image
+        </Button>
+      </div>
     </div>
   );
 }

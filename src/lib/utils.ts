@@ -21,7 +21,7 @@ export function parseRatio(ratio: OutputRatio): number | null {
 export function calculateOutputDimensions(
   screenshotWidth: number,
   screenshotHeight: number,
-  _padding: number,
+  padding: number,
   outputRatio: OutputRatio,
   customDimensions: CustomDimensions | null = null,
 ): { totalWidth: number; totalHeight: number } {
@@ -37,16 +37,20 @@ export function calculateOutputDimensions(
     return { totalWidth: screenshotWidth, totalHeight: screenshotHeight };
   }
 
-  const screenshotAspect = screenshotWidth / screenshotHeight;
-  if (targetRatio > screenshotAspect) {
+  // Fit the screenshot plus padding inside the target ratio.
+  const minWidth = screenshotWidth + padding * 2;
+  const minHeight = screenshotHeight + padding * 2;
+  const minAspect = minWidth / minHeight;
+
+  if (targetRatio > minAspect) {
     return {
-      totalWidth: Math.round(screenshotHeight * targetRatio),
-      totalHeight: screenshotHeight,
+      totalWidth: Math.round(minHeight * targetRatio),
+      totalHeight: minHeight,
     };
   }
   return {
-    totalWidth: screenshotWidth,
-    totalHeight: Math.round(screenshotWidth / targetRatio),
+    totalWidth: minWidth,
+    totalHeight: Math.round(minWidth / targetRatio),
   };
 }
 

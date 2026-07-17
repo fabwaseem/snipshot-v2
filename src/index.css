@@ -4,12 +4,13 @@
   --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-  --color-bg: #0a0c10;
+  --color-bg: #0b0d12;
   --color-bg-elevated: rgba(255, 138, 76, 0.06);
-  --color-bg-panel: rgba(14, 18, 26, 0.78);
-  --color-border: rgba(255, 196, 150, 0.12);
-  --color-border-strong: rgba(255, 196, 150, 0.22);
-  --color-muted: #8b909c;
+  --color-bg-panel: rgba(17, 21, 29, 0.62);
+  --color-bg-inset: rgba(8, 10, 15, 0.55);
+  --color-border: rgba(255, 255, 255, 0.07);
+  --color-border-strong: rgba(255, 255, 255, 0.14);
+  --color-muted: #98a0ad;
   --color-fg: #f4f1ec;
   --color-accent: #ff8a4c;
   --color-accent-2: #ffc496;
@@ -17,7 +18,7 @@
   --color-accent-ink: #1a0e08;
   --color-danger: #ff6b7a;
   --glass-blur: 28px;
-  --radius-glass: 10px;
+  --radius-glass: 14px;
 }
 
 * {
@@ -35,10 +36,10 @@ body {
   font-family: var(--font-sans);
   color: var(--color-fg);
   background:
-    radial-gradient(900px 520px at 8% -10%, rgba(255, 138, 76, 0.16), transparent 55%),
-    radial-gradient(760px 440px at 95% 5%, rgba(255, 110, 64, 0.1), transparent 50%),
-    radial-gradient(640px 480px at 50% 110%, rgba(180, 70, 40, 0.12), transparent 48%),
-    linear-gradient(180deg, #12161f 0%, #0a0c10 100%);
+    radial-gradient(1100px 620px at 12% -12%, rgba(255, 138, 76, 0.14), transparent 55%),
+    radial-gradient(820px 480px at 96% 4%, rgba(255, 110, 64, 0.09), transparent 50%),
+    radial-gradient(700px 520px at 50% 112%, rgba(190, 74, 42, 0.11), transparent 48%),
+    linear-gradient(180deg, #12161f 0%, #0b0d12 100%);
   overflow: hidden;
   user-select: none;
 }
@@ -55,36 +56,132 @@ html.overlay-transparent #root {
   background: transparent !important;
 }
 
+/* ---------- Liquid glass surfaces ---------- */
+
 .glass {
-  background: var(--color-bg-panel);
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 42%),
+    var(--color-bg-panel);
   border: 1px solid var(--color-border);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
   border-radius: var(--radius-glass);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 10px 34px -14px rgba(0, 0, 0, 0.65);
 }
 
 .glass-chip {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.045);
   border: 1px solid var(--color-border);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .glass-strong {
-  background: rgba(14, 18, 26, 0.9);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 46%),
+    rgba(14, 18, 26, 0.9);
   border: 1px solid var(--color-border-strong);
-  backdrop-filter: blur(32px);
-  -webkit-backdrop-filter: blur(32px);
+  backdrop-filter: blur(32px) saturate(1.4);
+  -webkit-backdrop-filter: blur(32px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 22px 60px -18px rgba(0, 0, 0, 0.75);
 }
+
+/* Recessed wells inside glass panels (slider tracks, segmented controls) */
+.glass-inset {
+  background: var(--color-bg-inset);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1.5px 5px rgba(0, 0, 0, 0.45);
+  border-radius: 10px;
+}
+
+/* ---------- Range sliders (liquid) ---------- */
+
+input[type="range"].liquid-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].liquid-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background:
+    linear-gradient(
+      to right,
+      var(--color-accent) 0%,
+      var(--color-accent) var(--fill, 50%),
+      rgba(255, 255, 255, 0.09) var(--fill, 50%),
+      rgba(255, 255, 255, 0.09) 100%
+    );
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+input[type="range"].liquid-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -5px;
+  height: 16px;
+  width: 16px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff, #d8dbe2);
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 6px rgba(0, 0, 0, 0.5);
+  transition: transform 120ms ease;
+}
+input[type="range"].liquid-range:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+input[type="range"].liquid-range:focus-visible {
+  outline: none;
+}
+input[type="range"].liquid-range:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 0 0 3px var(--color-accent-soft),
+    0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Transparent checkerboard ---------- */
+
+.checkerboard {
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.07) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.07) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+/* ---------- Scrollbars ---------- */
 
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 196, 150, 0.22);
+  background: rgba(255, 196, 150, 0.18);
   border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 196, 150, 0.32);
 }
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* Number inputs without spin buttons */
+input[type="number"].no-spin::-webkit-outer-spin-button,
+input[type="number"].no-spin::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
