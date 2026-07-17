@@ -104,9 +104,37 @@ export type MockupStyle =
   | "retro"
   | "stack";
 
-export type ShadowMode = "none" | "spread" | "hug" | "adaptive";
+export type ShadowMode = "none" | "shadow";
 
 export type SceneType = "none" | "shadow" | "shapes";
+
+export type WatermarkLayout = "none" | "inline" | "stack" | "mark";
+export type WatermarkStyleKind = "default" | "shadow" | "glass" | "badge";
+export type WatermarkTheme = "light" | "dark";
+export type WatermarkPosition =
+  | "top-left"
+  | "top-center"
+  | "top-right"
+  | "middle-left"
+  | "middle-center"
+  | "middle-right"
+  | "bottom-left"
+  | "bottom-center"
+  | "bottom-right";
+
+export interface WatermarkConfig {
+  layout: WatermarkLayout;
+  text: string;
+  /** Data URL or remote URL for the watermark mark. */
+  image: string | null;
+  style: WatermarkStyleKind;
+  theme: WatermarkTheme;
+  position: WatermarkPosition;
+  /** 20–120 visual scale. */
+  size: number;
+  /** 0–40 edge inset. */
+  inset: number;
+}
 
 export interface LightPosition {
   /** Normalized -1..1, where the light comes FROM. Shadow falls opposite. */

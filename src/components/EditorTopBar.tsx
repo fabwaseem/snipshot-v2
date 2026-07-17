@@ -9,6 +9,7 @@ import {
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { PhIcon } from "@/components/ui/icon";
+import { SurpriseMeButton } from "@/components/SurpriseMeButton";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/stores/editor";
 
@@ -65,7 +66,7 @@ export function EditorTopBar({
   }
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-2 z-30 flex justify-center px-2">
+    <div className="pointer-events-none absolute inset-x-0 top-2 z-30 flex items-start justify-center gap-2 px-2">
       <div
         ref={panelRef}
         className={cn(
@@ -161,6 +162,12 @@ export function EditorTopBar({
           </>
         )}
       </div>
+
+      {!confirming && (
+        <div className="pointer-events-auto">
+          <SurpriseMeButton />
+        </div>
+      )}
     </div>
   );
 }

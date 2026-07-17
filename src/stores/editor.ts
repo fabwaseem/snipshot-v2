@@ -11,6 +11,7 @@ import {
   STYLE_DEFAULTS,
   type StyleTuning,
 } from "@/lib/mockup-style";
+import { DEFAULT_WATERMARK } from "@/lib/watermark";
 import type {
   Annotation,
   CustomDimensions,
@@ -20,6 +21,7 @@ import type {
   OutputRatio,
   SceneType,
   ShadowMode,
+  WatermarkConfig,
 } from "@/types";
 
 interface EditorState {
@@ -34,11 +36,13 @@ interface EditorState {
   styleTuning: Record<MockupStyle, StyleTuning>;
   shadowMode: ShadowMode;
   shadowOpacity: number;
+  shadowBlur: number;
+  shadowSpread: number;
   lightPos: LightPosition;
   hideMockup: boolean;
   noiseOpacity: number;
-  watermarkEnabled: boolean;
-  watermarkText: string;
+  bgBlur: number;
+  watermark: WatermarkConfig;
   scene: SceneType;
   activeTool: EditorTool;
   annotations: Annotation[];
@@ -59,11 +63,13 @@ interface EditorState {
   resetStyleTuning: () => void;
   setShadowMode: (m: ShadowMode) => void;
   setShadowOpacity: (n: number) => void;
+  setShadowBlur: (n: number) => void;
+  setShadowSpread: (n: number) => void;
   setLightPos: (p: LightPosition) => void;
   setHideMockup: (b: boolean) => void;
   setNoiseOpacity: (n: number) => void;
-  setWatermarkEnabled: (b: boolean) => void;
-  setWatermarkText: (t: string) => void;
+  setBgBlur: (n: number) => void;
+  updateWatermark: (patch: Partial<WatermarkConfig>) => void;
   setScene: (s: SceneType) => void;
   setBackgroundColor: (c: string) => void;
   setOutputRatio: (r: OutputRatio) => void;
@@ -104,13 +110,15 @@ const FRAME_DEFAULTS = {
   customDimensions: null as CustomDimensions | null,
   mockupStyle: "default" as MockupStyle,
   styleTuning: cloneStyleDefaults(),
-  shadowMode: "spread" as ShadowMode,
+  shadowMode: "shadow" as ShadowMode,
   shadowOpacity: 55,
+  shadowBlur: 40,
+  shadowSpread: 0,
   lightPos: { x: 0.35, y: -0.45 } as LightPosition,
   hideMockup: false,
   noiseOpacity: 0,
-  watermarkEnabled: false,
-  watermarkText: "Made with Snipshot",
+  bgBlur: 0,
+  watermark: { ...DEFAULT_WATERMARK },
   scene: "none" as SceneType,
 };
 
@@ -198,6 +206,14 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       if (get().shadowOpacity === shadowOpacity) return;
       commit({ shadowOpacity }, { coalesceKey: "shadowOpacity" });
     },
+    setShadowBlur: (shadowBlur) => {
+      if (get().shadowBlur === shadowBlur) return;
+      commit({ shadowBlur }, { coalesceKey: "shadowBlur" });
+    },
+    setShadowSpread: (shadowSpread) => {
+      if (get().shadowSpread === shadowSpread) return;
+      commit({ shadowSpread }, { coalesceKey: "shadowSpread" });
+    },
     setLightPos: (lightPos) => {
       const cur = get().lightPos;
       if (cur.x === lightPos.x && cur.y === lightPos.y) return;
@@ -211,13 +227,19 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       if (get().noiseOpacity === noiseOpacity) return;
       commit({ noiseOpacity }, { coalesceKey: "noiseOpacity" });
     },
-    setWatermarkEnabled: (watermarkEnabled) => {
-      if (get().watermarkEnabled === watermarkEnabled) return;
-      commit({ watermarkEnabled });
+    setBgBlur: (bgBlur) => {
+      if (get().bgBlur === bgBlur) return;
+      commit({ bgBlur }, { coalesceKey: "bgBlur" });
     },
-    setWatermarkText: (watermarkText) => {
-      if (get().watermarkText === watermarkText) return;
-      commit({ watermarkText }, { coalesceKey: "watermarkText" });
+    updateWatermark: (patch) => {
+      const cur = get().watermark;
+      const next = { ...cur, ...patch };
+      const unchanged = (Object.keys(patch) as (keyof WatermarkConfig)[]).every(
+        (k) => cur[k] === next[k],
+      );
+      if (unchanged) return;
+      const keys = Object.keys(patch).join(",");
+      commit({ watermark: next }, { coalesceKey: `watermark:${keys}` });
     },
     setScene: (scene) => {
       if (get().scene === scene) return;

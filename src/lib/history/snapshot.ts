@@ -27,6 +27,7 @@ export function cloneSnapshot(snap: EditorSnapshot): EditorSnapshot {
       ? { ...snap.customDimensions }
       : null,
     lightPos: { ...snap.lightPos },
+    watermark: { ...snap.watermark },
     styleTuning: cloneStyleTuning(snap.styleTuning),
     annotations: cloneAnnotations(snap.annotations),
   };
@@ -50,11 +51,13 @@ export function captureSnapshot(state: SnapshotSource): EditorSnapshot {
     styleTuning: state.styleTuning,
     shadowMode: state.shadowMode,
     shadowOpacity: state.shadowOpacity,
+    shadowBlur: state.shadowBlur,
+    shadowSpread: state.shadowSpread,
     lightPos: state.lightPos,
     hideMockup: state.hideMockup,
     noiseOpacity: state.noiseOpacity,
-    watermarkEnabled: state.watermarkEnabled,
-    watermarkText: state.watermarkText,
+    bgBlur: state.bgBlur,
+    watermark: state.watermark,
     scene: state.scene,
     annotations: state.annotations,
   });

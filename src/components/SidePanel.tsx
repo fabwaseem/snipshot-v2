@@ -1,22 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  DiceFive,
   Eye,
   EyeSlash,
-  TextT,
+  Sparkle,
   UploadSimple,
-  Waves,
 } from "@phosphor-icons/react";
 import { FramePicker } from "@/components/FramePicker";
+import { WatermarkButton } from "@/components/WatermarkButton";
 import { Button } from "@/components/ui/button";
 import { PhIcon } from "@/components/ui/icon";
 import {
   ChoiceTile,
-  Field,
   Section,
   SwatchGrid,
 } from "@/components/ui/section";
 import { Segmented, ToggleGroup } from "@/components/ui/segmented";
+import { SidePopover } from "@/components/ui/side-popover";
 import { Slider } from "@/components/ui/slider";
 import { useEditorStore } from "@/stores/editor";
 import { useAppStore } from "@/stores/app";
@@ -35,10 +34,7 @@ import {
 } from "@/lib/background";
 import {
   buildMatchedBackgrounds,
-  generateSurpriseLook,
-  lookFingerprint,
   useImagePalette,
-  type SurpriseLook,
 } from "@/lib/magic";
 import {
   isStyleTuningDirty,
@@ -53,84 +49,6 @@ import type {
   SceneType,
   ShadowMode,
 } from "@/types";
-
-const RECENT_LIMIT = 40;
-
-function applySurpriseLook(look: SurpriseLook) {
-  useEditorStore.getState().applyDocument({
-    backgroundColor: look.background,
-    padding: look.padding,
-    cornerRadius: look.cornerRadius,
-    frameRoundness: look.frameRoundness,
-    shadowSize: look.shadowSize,
-    mockupStyle: look.mockupStyle,
-    shadowMode: look.shadowMode,
-    shadowOpacity: look.shadowOpacity,
-    lightPos: look.lightPos,
-    noiseOpacity: look.noiseOpacity,
-    scene: look.scene,
-    watermarkEnabled: look.watermarkEnabled,
-  });
-}
-
-function SurpriseMeButton() {
-  const screenshot = useAppStore((s) => s.screenshot);
-  const palette = useImagePalette(screenshot);
-  const [busy, setBusy] = useState(false);
-  const [ready, setReady] = useState(false);
-  const seedRef = useRef(Math.floor(Math.random() * 1e9));
-  const recentRef = useRef<string[]>([]);
-  const preview = useEditorStore((s) => s.backgroundColor);
-
-  // Palette arrives async after capture — unlock once we have colors.
-  useEffect(() => {
-    setReady(palette.length > 0);
-  }, [palette]);
-
-  function surprise() {
-    if (!palette.length) return;
-    setBusy(true);
-    seedRef.current = (seedRef.current + 1) >>> 0;
-    // Mix time so rapid clicks never collide even at wraparound.
-    const seed =
-      (seedRef.current * 2654435761 + (Date.now() & 0xffff)) >>> 0;
-    const look = generateSurpriseLook(palette, seed, recentRef.current);
-    const fp = lookFingerprint(look);
-    recentRef.current = [fp, ...recentRef.current].slice(0, RECENT_LIMIT);
-    applySurpriseLook(look);
-    requestAnimationFrame(() => setBusy(false));
-  }
-
-  return (
-    <Button
-      variant="secondary"
-      className="h-9 w-full justify-start gap-2.5 px-2"
-      disabled={!ready || busy}
-      onClick={surprise}
-      title="Generate a new look from your screenshot colors"
-    >
-      <span
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-xs)] border border-[var(--color-border)]"
-        style={{ background: preview }}
-      >
-        <PhIcon
-          icon={DiceFive}
-          active
-          size={14}
-          className="text-[var(--color-accent-ink)] drop-shadow-[0_0_2px_rgba(0,0,0,0.6)]"
-        />
-      </span>
-      <span className="min-w-0 flex-1 text-left">
-        <span className="block text-[12px] font-semibold text-[var(--color-fg)]">
-          Surprise me
-        </span>
-        <span className="block text-[10px] font-normal text-[var(--color-muted)]">
-          {ready ? "New look from your colors" : "Reading colors…"}
-        </span>
-      </span>
-    </Button>
-  );
-}
 
 // ---------- Mockup style grid ----------
 
@@ -430,19 +348,9 @@ function BorderPresets() {
 const SHADOW_MODES: { id: ShadowMode; label: string; preview: React.CSSProperties }[] = [
   { id: "none", label: "None", preview: {} },
   {
-    id: "spread",
-    label: "Spread",
-    preview: { boxShadow: "0 6px 14px rgba(0,0,0,0.75)" },
-  },
-  {
-    id: "hug",
-    label: "Hug",
-    preview: { boxShadow: "0 2px 4px rgba(0,0,0,0.85)" },
-  },
-  {
-    id: "adaptive",
-    label: "Adaptive",
-    preview: { boxShadow: "-5px 6px 10px rgba(0,0,0,0.75)" },
+    id: "shadow",
+    label: "Shadow",
+    preview: { boxShadow: "4px 8px 18px rgba(0,0,0,0.7)" },
   },
 ];
 
@@ -450,8 +358,19 @@ function LightPad() {
   const lightPos = useEditorStore((s) => s.lightPos);
   const setLightPos = useEditorStore((s) => s.setLightPos);
   const padRef = useRef<HTMLDivElement>(null);
-  const SIZE = 120;
-  const HANDLE = 22;
+  const [padSize, setPadSize] = useState({ w: 0, h: 0 });
+  const HANDLE = 18;
+
+  useEffect(() => {
+    const el = padRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      setPadSize({ w: el.clientWidth, h: el.clientHeight });
+    });
+    ro.observe(el);
+    setPadSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
 
   function move(clientX: number, clientY: number) {
     const el = padRef.current;
@@ -462,32 +381,73 @@ function LightPad() {
     setLightPos({ x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 });
   }
 
+  const hx = ((lightPos.x + 1) / 2) * Math.max(0, padSize.w - HANDLE);
+  const hy = ((lightPos.y + 1) / 2) * Math.max(0, padSize.h - HANDLE);
+  const glowX = ((lightPos.x + 1) / 2) * 100;
+  const glowY = ((lightPos.y + 1) / 2) * 100;
+
   return (
-    <div className="flex justify-center pt-1">
+    <div
+      ref={padRef}
+      className="relative w-full cursor-crosshair touch-none overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)]"
+      style={{
+        aspectRatio: "16 / 10",
+        background: `
+          radial-gradient(circle at ${glowX}% ${glowY}%, oklch(0.55 0.04 80 / 0.35) 0%, transparent 55%),
+          var(--color-inset)
+        `,
+      }}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        move(e.clientX, e.clientY);
+      }}
+      onPointerMove={(e) => {
+        if (e.buttons & 1) move(e.clientX, e.clientY);
+      }}
+    >
+      {/* Soft grid */}
       <div
-        ref={padRef}
-        className="inset relative cursor-crosshair touch-none rounded-[var(--radius-sm)]"
-        style={{ width: SIZE, height: SIZE }}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          move(e.clientX, e.clientY);
+        className="pointer-events-none absolute inset-0 opacity-[0.35]"
+        style={{
+          backgroundImage: `
+            linear-gradient(to right, var(--color-border) 1px, transparent 1px),
+            linear-gradient(to bottom, var(--color-border) 1px, transparent 1px)
+          `,
+          backgroundSize: "25% 25%",
+          backgroundPosition: "center",
         }}
-        onPointerMove={(e) => {
-          if (e.buttons & 1) move(e.clientX, e.clientY);
-        }}
-      >
-        <div className="pointer-events-none absolute left-1/2 top-0 h-full w-px bg-[var(--color-border)]" />
-        <div className="pointer-events-none absolute left-0 top-1/2 h-px w-full bg-[var(--color-border)]" />
+      />
+      {/* Crosshair */}
+      <div className="pointer-events-none absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-[var(--color-border-strong)]/50" />
+      <div className="pointer-events-none absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-[var(--color-border-strong)]/50" />
+      {/* Corner ticks */}
+      {(
+        [
+          ["left-2 top-2", "border-l border-t"],
+          ["right-2 top-2", "border-r border-t"],
+          ["left-2 bottom-2", "border-l border-b"],
+          ["right-2 bottom-2", "border-r border-b"],
+        ] as const
+      ).map(([pos, borders]) => (
         <div
-          className="pointer-events-none absolute rounded-full border border-[var(--color-border-strong)] bg-gradient-to-b from-white/70 to-white/30 shadow-[0_2px_6px_rgba(0,0,0,0.5)]"
-          style={{
-            width: HANDLE,
-            height: HANDLE,
-            left: ((lightPos.x + 1) / 2) * (SIZE - HANDLE),
-            top: ((lightPos.y + 1) / 2) * (SIZE - HANDLE),
-          }}
+          key={pos}
+          className={`pointer-events-none absolute h-2.5 w-2.5 border-[var(--color-faint)] ${pos} ${borders}`}
         />
-      </div>
+      ))}
+      {/* Handle */}
+      <div
+        className="pointer-events-none absolute z-10 rounded-full"
+        style={{
+          width: HANDLE,
+          height: HANDLE,
+          left: hx,
+          top: hy,
+          background:
+            "radial-gradient(circle at 35% 30%, oklch(0.95 0.02 80), oklch(0.72 0.08 72) 55%, oklch(0.45 0.04 72))",
+          boxShadow:
+            "0 0 0 1px oklch(1 0 0 / 0.2), 0 2px 8px rgba(0,0,0,0.55), 0 0 16px oklch(0.72 0.15 72 / 0.35)",
+        }}
+      />
     </div>
   );
 }
@@ -499,28 +459,32 @@ function ShadowSection() {
   const setShadowOpacity = useEditorStore((s) => s.setShadowOpacity);
   const shadowSize = useEditorStore((s) => s.shadowSize);
   const setShadowSize = useEditorStore((s) => s.setShadowSize);
+  const shadowBlur = useEditorStore((s) => s.shadowBlur);
+  const setShadowBlur = useEditorStore((s) => s.setShadowBlur);
+  const shadowSpread = useEditorStore((s) => s.shadowSpread);
+  const setShadowSpread = useEditorStore((s) => s.setShadowSpread);
 
   return (
     <Section label="Shadow">
-      <div className="grid grid-cols-4 gap-1">
+      <div className="grid grid-cols-2 gap-1">
         {SHADOW_MODES.map((m) => (
           <ChoiceTile
             key={m.id}
             active={shadowMode === m.id}
             label={m.label}
-            aspect="1/1"
+            aspect="5/3"
             onClick={() => setShadowMode(m.id)}
           >
             <div className="flex h-full items-center justify-center bg-gradient-to-br from-[#2b3040] to-[#161a26]">
               <div
-                className="h-[42%] w-[52%] rounded-[3px] bg-gradient-to-br from-slate-200 to-slate-400"
+                className="h-[48%] w-[42%] rounded-[3px] bg-gradient-to-br from-slate-200 to-slate-400"
                 style={m.preview}
               />
             </div>
           </ChoiceTile>
         ))}
       </div>
-      {shadowMode !== "none" && (
+      {shadowMode === "shadow" && (
         <div className="space-y-2.5">
           <Slider
             label="Opacity"
@@ -532,21 +496,35 @@ function ShadowSection() {
             compact
           />
           <Slider
-            label="Size"
+            label="Spread"
+            value={shadowSpread}
+            min={0}
+            max={100}
+            onChange={setShadowSpread}
+            compact
+          />
+          <Slider
+            label="Blur"
+            value={shadowBlur}
+            min={0}
+            max={100}
+            onChange={setShadowBlur}
+            compact
+          />
+          <Slider
+            label="Offset"
             value={shadowSize}
             min={0}
             max={100}
             onChange={setShadowSize}
             compact
           />
-          {shadowMode === "adaptive" && (
-            <div>
-              <div className="mb-1 text-center text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--color-faint)]">
-                Adjust light
-              </div>
-              <LightPad />
+          <div>
+            <div className="mb-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--color-faint)]">
+              Direction
             </div>
-          )}
+            <LightPad />
+          </div>
         </div>
       )}
     </Section>
@@ -595,56 +573,149 @@ function DetailsSection() {
 
 // ---------- Effects & watermark (Frame tab) ----------
 
-function EffectsSection() {
+function BgEffectsButton() {
   const noiseOpacity = useEditorStore((s) => s.noiseOpacity);
   const setNoiseOpacity = useEditorStore((s) => s.setNoiseOpacity);
-  const watermarkEnabled = useEditorStore((s) => s.watermarkEnabled);
-  const setWatermarkEnabled = useEditorStore((s) => s.setWatermarkEnabled);
-  const watermarkText = useEditorStore((s) => s.watermarkText);
-  const setWatermarkText = useEditorStore((s) => s.setWatermarkText);
+  const bgBlur = useEditorStore((s) => s.bgBlur);
+  const setBgBlur = useEditorStore((s) => s.setBgBlur);
+  const backgroundColor = useEditorStore((s) => s.backgroundColor);
+  const bgType = detectBackgroundType(backgroundColor);
 
-  const noiseOn = noiseOpacity > 0;
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
+  const active = noiseOpacity > 0 || bgBlur > 0;
+  const previewBlur = Math.max(4, (bgBlur / 100) * 14);
+  const previewNoise = Math.max(0.12, noiseOpacity / 100 || 0.18);
+
+  const previewBg =
+    bgType === "transparent"
+      ? "linear-gradient(135deg, #3a4258, #161a26)"
+      : backgroundColor;
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={cn(
+          "group w-full overflow-hidden rounded-[var(--radius-sm)] border text-left transition-colors",
+          active || open
+            ? "border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]"
+            : "border-[var(--color-border)] hover:border-[var(--color-border-strong)]",
+        )}
+      >
+        <div
+          className="relative overflow-hidden bg-[var(--color-inset)]"
+          style={{ aspectRatio: "2.2 / 1" }}
+        >
+          <div
+            className="absolute inset-0"
+            style={{
+              background: previewBg,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              filter: `blur(${previewBlur}px)`,
+              transform: "scale(1.2)",
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              backgroundImage: "url(/noise.svg)",
+              backgroundRepeat: "repeat",
+              backgroundSize: "120px 120px",
+              opacity: previewNoise,
+              mixBlendMode: "overlay",
+            }}
+          />
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-2 pb-1.5 pt-4">
+            <span className="text-[10px] font-semibold text-white/95">
+              Noise & Blur
+            </span>
+          </div>
+        </div>
+        <div className="truncate px-1 py-0.5 text-center text-[9px] text-[var(--color-muted)] group-hover:text-[var(--color-fg)]">
+          Bg effects
+        </div>
+      </button>
+
+      <SidePopover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={buttonRef}
+        width={236}
+        maxHeight={320}
+      >
+        <div className="space-y-3 p-2.5">
+          <div className="flex items-center gap-2 border-b border-[var(--color-border)] pb-2">
+            <div
+              className="relative h-8 w-12 shrink-0 overflow-hidden rounded-[var(--radius-xs)] border border-[var(--color-border)]"
+              style={{ background: previewBg, backgroundSize: "cover" }}
+            >
+              <div
+                className="absolute inset-0"
+                style={{
+                  filter: `blur(${previewBlur * 0.6}px)`,
+                  background: previewBg,
+                  backgroundSize: "cover",
+                  transform: "scale(1.25)",
+                }}
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  backgroundImage: "url(/noise.svg)",
+                  backgroundSize: "64px 64px",
+                  opacity: previewNoise,
+                  mixBlendMode: "overlay",
+                }}
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1 text-[12px] font-semibold text-[var(--color-fg)]">
+                <PhIcon
+                  icon={Sparkle}
+                  size={12}
+                  className="text-[var(--color-accent)]"
+                />
+                Background effects
+              </div>
+              <div className="text-[10px] text-[var(--color-muted)]">
+                Grain and soft focus on the frame
+              </div>
+            </div>
+          </div>
+
+          <Slider
+            label="Noise"
+            value={noiseOpacity}
+            min={0}
+            max={100}
+            unit="%"
+            onChange={setNoiseOpacity}
+          />
+          <Slider
+            label="Blur"
+            value={bgBlur}
+            min={0}
+            max={100}
+            onChange={setBgBlur}
+          />
+        </div>
+      </SidePopover>
+    </>
+  );
+}
+
+function EffectsSection() {
   return (
     <Section label="Effects & Watermark">
       <div className="grid grid-cols-2 gap-1">
-        <Button
-          variant={noiseOn ? "soft" : "secondary"}
-          className="h-auto flex-col gap-1 py-2"
-          icon={Waves}
-          iconActive={noiseOn}
-          onClick={() => setNoiseOpacity(noiseOn ? 0 : 25)}
-        >
-          <span className="text-[10px]">Bg effects</span>
-        </Button>
-        <Button
-          variant={watermarkEnabled ? "soft" : "secondary"}
-          className="h-auto flex-col gap-1 py-2"
-          icon={TextT}
-          iconActive={watermarkEnabled}
-          onClick={() => setWatermarkEnabled(!watermarkEnabled)}
-        >
-          <span className="text-[10px]">Watermark</span>
-        </Button>
+        <BgEffectsButton />
+        <WatermarkButton />
       </div>
-      {noiseOn && (
-        <Slider
-          label="Noise"
-          value={noiseOpacity}
-          min={0}
-          max={60}
-          unit="%"
-          onChange={setNoiseOpacity}
-          compact
-        />
-      )}
-      {watermarkEnabled && (
-        <Field
-          value={watermarkText}
-          onChange={(e) => setWatermarkText(e.target.value)}
-          placeholder="Watermark text"
-        />
-      )}
     </Section>
   );
 }
@@ -1090,8 +1161,6 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
       <div className="min-h-0 flex-1 space-y-[var(--space-section)] overflow-y-auto p-2.5">
         {tab === "mockup" && (
           <>
-            <SurpriseMeButton />
-
             <Section label="Media">
               <MediaDropZone
                 screenshot={screenshot}

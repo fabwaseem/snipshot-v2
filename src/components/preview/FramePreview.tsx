@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useEditorStore } from "@/stores/editor";
 import { calculateOutputDimensions, cn, dataUrlFromCapture } from "@/lib/utils";
 import { detectBackgroundType } from "@/lib/background";
-import { getNoiseTile } from "@/lib/magic";
 import { AnnotationLayer } from "./AnnotationLayer";
 import { Mockup } from "./Mockup";
 import { SceneLayer } from "./SceneLayer";
-import { clamp, shadowCss } from "./shadow";
+import { WatermarkLayer } from "./WatermarkLayer";
+import { shadowCss } from "./shadow";
 import type { CaptureResult } from "@/types";
 
 interface FramePreviewProps {
@@ -32,11 +32,13 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
   const styleTuning = useEditorStore((s) => s.styleTuning);
   const shadowMode = useEditorStore((s) => s.shadowMode);
   const shadowOpacity = useEditorStore((s) => s.shadowOpacity);
+  const shadowBlur = useEditorStore((s) => s.shadowBlur);
+  const shadowSpread = useEditorStore((s) => s.shadowSpread);
   const lightPos = useEditorStore((s) => s.lightPos);
   const hideMockup = useEditorStore((s) => s.hideMockup);
   const noiseOpacity = useEditorStore((s) => s.noiseOpacity);
-  const watermarkEnabled = useEditorStore((s) => s.watermarkEnabled);
-  const watermarkText = useEditorStore((s) => s.watermarkText);
+  const bgBlur = useEditorStore((s) => s.bgBlur);
+  const watermark = useEditorStore((s) => s.watermark);
   const scene = useEditorStore((s) => s.scene);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -89,13 +91,16 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
     (viewport.h - 48) / totalHeight,
   );
 
-  const shadow = shadowCss(shadowMode, shadowSize, shadowOpacity, lightPos);
-  const radius = Math.min(frameRoundness, totalWidth / 2, totalHeight / 2);
-  const noiseUrl = useMemo(
-    () => (noiseOpacity > 0 ? getNoiseTile().toDataURL() : null),
-    [noiseOpacity],
+  const shadow = shadowCss(
+    shadowMode,
+    shadowSize,
+    shadowOpacity,
+    lightPos,
+    shadowBlur,
+    shadowSpread,
   );
-  const watermarkSize = clamp(Math.min(totalWidth, totalHeight) * 0.028, 14, 48);
+  const radius = Math.min(frameRoundness, totalWidth / 2, totalHeight / 2);
+  const blurPx = (bgBlur / 100) * 32;
 
   return (
     <div
@@ -127,21 +132,39 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
             transformOrigin: "top left",
             borderRadius: radius,
             overflow: "hidden",
-            background: bgType === "transparent" ? undefined : backgroundColor,
-            backgroundSize: bgType === "image" ? "cover" : undefined,
-            backgroundPosition: bgType === "image" ? "center" : undefined,
             fontFamily: "Instrument Sans, sans-serif",
           }}
         >
-          <SceneLayer scene={scene} width={totalWidth} height={totalHeight} />
-
-          {noiseUrl && (
+          {/* Background — separate so blur doesn't affect mockup / annotations */}
+          {bgType !== "transparent" && (
             <div
+              aria-hidden
               style={{
                 position: "absolute",
                 inset: 0,
-                backgroundImage: `url(${noiseUrl})`,
+                background: backgroundColor,
+                backgroundSize: bgType === "image" ? "cover" : undefined,
+                backgroundPosition: bgType === "image" ? "center" : undefined,
+                backgroundRepeat: bgType === "image" ? "no-repeat" : undefined,
+                filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
+                transform: blurPx > 0 ? "scale(1.14)" : undefined,
+                transformOrigin: "center",
+                pointerEvents: "none",
+              }}
+            />
+          )}
+
+          <SceneLayer scene={scene} width={totalWidth} height={totalHeight} />
+
+          {noiseOpacity > 0 && (
+            <div
+              aria-hidden
+              style={{
+                position: "absolute",
+                inset: 0,
+                backgroundImage: "url(/noise.svg)",
                 backgroundRepeat: "repeat",
+                backgroundSize: "256px 256px",
                 opacity: noiseOpacity / 100,
                 mixBlendMode: "overlay",
                 pointerEvents: "none",
@@ -163,23 +186,11 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
             />
           )}
 
-          {watermarkEnabled && watermarkText.trim() && (
-            <div
-              style={{
-                position: "absolute",
-                right: watermarkSize * 1.2,
-                bottom: watermarkSize * 0.9,
-                fontSize: watermarkSize,
-                fontWeight: 500,
-                color: "rgba(255,255,255,0.75)",
-                textShadow: "0 1px 6px rgba(0,0,0,0.45)",
-                pointerEvents: "none",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {watermarkText}
-            </div>
-          )}
+          <WatermarkLayer
+            watermark={watermark}
+            frameWidth={totalWidth}
+            frameHeight={totalHeight}
+          />
 
           <AnnotationLayer width={totalWidth} height={totalHeight} />
         </div>

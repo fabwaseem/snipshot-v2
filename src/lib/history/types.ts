@@ -7,6 +7,7 @@ import type {
   OutputRatio,
   SceneType,
   ShadowMode,
+  WatermarkConfig,
 } from "@/types";
 
 /**
@@ -25,11 +26,13 @@ export interface EditorSnapshot {
   styleTuning: Record<MockupStyle, StyleTuning>;
   shadowMode: ShadowMode;
   shadowOpacity: number;
+  shadowBlur: number;
+  shadowSpread: number;
   lightPos: LightPosition;
   hideMockup: boolean;
   noiseOpacity: number;
-  watermarkEnabled: boolean;
-  watermarkText: string;
+  bgBlur: number;
+  watermark: WatermarkConfig;
   scene: SceneType;
   annotations: Annotation[];
 }

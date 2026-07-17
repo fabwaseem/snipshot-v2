@@ -1,12 +1,20 @@
 import { useEffect, useState } from "react";
 import { dataUrlFromCapture } from "@/lib/utils";
 import { GRADIENT_CATEGORIES, IMAGE_CATEGORIES, SOLID_COLORS } from "@/lib/background";
+import {
+  STYLE_COLOR_PRESETS,
+  STYLE_CONTROLS,
+  STYLE_DEFAULTS,
+  type StyleTuning,
+} from "@/lib/mockup-style";
+import { DEFAULT_WATERMARK } from "@/lib/watermark";
 import type {
   CaptureResult,
   LightPosition,
   MockupStyle,
   SceneType,
   ShadowMode,
+  WatermarkConfig,
 } from "@/types";
 
 // ---------- Types ----------
@@ -25,12 +33,17 @@ export interface SurpriseLook {
   frameRoundness: number;
   shadowSize: number;
   mockupStyle: MockupStyle;
+  /** Per-style customization for the chosen mockup style. */
+  styleTuning: StyleTuning;
   shadowMode: ShadowMode;
   shadowOpacity: number;
+  shadowBlur: number;
+  shadowSpread: number;
   lightPos: LightPosition;
   noiseOpacity: number;
+  bgBlur: number;
   scene: SceneType;
-  watermarkEnabled: boolean;
+  watermark: WatermarkConfig;
 }
 
 const MOCKUP_STYLES: MockupStyle[] = [
@@ -42,7 +55,7 @@ const MOCKUP_STYLES: MockupStyle[] = [
   "stack",
 ];
 
-const SHADOW_MODES: ShadowMode[] = ["none", "spread", "hug", "adaptive"];
+const SHADOW_MODES: ShadowMode[] = ["none", "shadow"];
 const SCENES: SceneType[] = ["none", "shadow", "shapes"];
 
 const ALL_IMAGE_URLS = Object.values(IMAGE_CATEGORIES).flat();
@@ -261,32 +274,121 @@ function shadowForStyle(rng: () => number, style: MockupStyle): {
   mode: ShadowMode;
   opacity: number;
   size: number;
+  blur: number;
+  spread: number;
   light: LightPosition;
 } {
-  // Retro / stacks often look better with hug or adaptive; outline/border with softer spread.
-  let modes: ShadowMode[] = [...SHADOW_MODES];
-  if (style === "retro") modes = ["hug", "none", "spread"];
-  if (style === "border") modes = ["spread", "hug", "adaptive", "none"];
-  if (style === "stack") modes = ["spread", "adaptive", "hug"];
-  if (style === "glass") {
-    modes = ["spread", "adaptive", "hug"];
-  }
+  // Soft default bias toward a visible shadow; occasional none.
+  let noneChance = 0.18;
+  if (style === "stack") noneChance = 0.08;
+  if (style === "retro") noneChance = 0.28;
+  if (style === "glass") noneChance = 0.12;
 
-  const mode = pick(rng, modes);
-  const opacity =
-    mode === "none" ? 0 : rangeInt(rng, mode === "hug" ? 35 : 40, mode === "spread" ? 75 : 65);
-  const size =
-    mode === "none" ? 0 : rangeInt(rng, mode === "hug" ? 12 : 18, mode === "spread" ? 72 : 56);
+  const mode: ShadowMode = rng() < noneChance ? "none" : "shadow";
+  const opacity = mode === "none" ? 0 : rangeInt(rng, 28, 78);
+  const size = mode === "none" ? 0 : rangeInt(rng, 8, 72);
+  const blur = mode === "none" ? 0 : rangeInt(rng, 12, 80);
+  const spread = mode === "none" ? 0 : rangeInt(rng, 0, 40);
   const light: LightPosition = {
-    x: Math.round(range(rng, -0.85, 0.85) * 100) / 100,
-    y: Math.round(range(rng, -0.85, 0.55) * 100) / 100,
+    x: Math.round(range(rng, -0.9, 0.9) * 100) / 100,
+    y: Math.round(range(rng, -0.9, 0.7) * 100) / 100,
   };
-  return { mode, opacity, size, light };
+  return { mode, opacity, size, blur, spread, light };
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const sat = clamp01(s);
+  const lit = clamp01(l);
+  const a = sat * Math.min(lit, 1 - lit);
+  const f = (n: number) => {
+    const k = (n + wrapHue(h) / 30) % 12;
+    const c = lit - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    return Math.round(255 * c)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+
+function pickStyleColor(
+  rng: () => number,
+  style: MockupStyle,
+  palette: Hsl[],
+): string {
+  if (style === "retro" && rng() < 0.55) {
+    return pick(rng, ["#0a0a0a", "#1a1a22", "#3a3a44", "#ffffff", "#ffca3a"]);
+  }
+  if ((style === "glass" || style === "border") && rng() < 0.5) {
+    return pick(rng, ["#ffffff", "#f5f5f7", "#e8e8ed", "#c8c8d0"]);
+  }
+  if (palette.length && rng() < 0.55) {
+    const c = pick(rng, palette);
+    const lit =
+      style === "retro"
+        ? clamp01(0.08 + c.l * 0.35)
+        : clamp01(0.4 + c.l * 0.45);
+    return hslToHex(c.h, Math.min(0.75, c.s + 0.12), lit);
+  }
+  return pick(rng, STYLE_COLOR_PRESETS);
+}
+
+/**
+ * Randomize every exposed control for the chosen mockup style so Surprise Me
+ * doesn't just swap the style id while leaving defaults untouched.
+ */
+function tuningForStyle(
+  rng: () => number,
+  style: MockupStyle,
+  palette: Hsl[],
+): StyleTuning {
+  const out: StyleTuning = { ...STYLE_DEFAULTS[style] };
+  const controls = STYLE_CONTROLS[style];
+  if (!controls.length) return out;
+
+  for (const control of controls) {
+    switch (control) {
+      case "size":
+        out.size =
+          style === "inset"
+            ? rangeInt(rng, 30, 95)
+            : style === "glass"
+              ? rangeInt(rng, 20, 85)
+              : rangeInt(rng, 25, 90);
+        break;
+      case "opacity":
+        out.opacity =
+          style === "glass" || style === "stack"
+            ? rangeInt(rng, 28, 85)
+            : rangeInt(rng, 45, 100);
+        break;
+      case "gap":
+        out.gap = rangeInt(rng, 8, 85);
+        break;
+      case "weight":
+        out.weight = rangeInt(rng, 18, 90);
+        break;
+      case "layers":
+        out.layers = rangeInt(rng, 1, 6);
+        break;
+      case "angle":
+        // Full 360° — direction for stack, rotation for retro.
+        out.angle = rangeInt(rng, 0, 360);
+        break;
+      case "rotation":
+        out.rotation = rangeInt(rng, -35, 35);
+        break;
+      case "color":
+        out.color = pickStyleColor(rng, style, palette);
+        break;
+    }
+  }
+  return out;
 }
 
 // ---------- Fingerprint / history ----------
 
 export function lookFingerprint(look: SurpriseLook): string {
+  const t = look.styleTuning;
   return [
     look.background.slice(0, 80),
     look.mockupStyle,
@@ -296,9 +398,21 @@ export function lookFingerprint(look: SurpriseLook): string {
     look.cornerRadius,
     look.frameRoundness,
     look.shadowSize,
+    look.shadowBlur,
+    look.shadowSpread,
+    look.shadowOpacity,
     look.noiseOpacity,
+    look.bgBlur,
     look.lightPos.x,
     look.lightPos.y,
+    t.size,
+    t.opacity,
+    t.gap,
+    t.weight,
+    t.layers,
+    t.angle,
+    t.rotation,
+    t.color,
   ].join("|");
 }
 
@@ -324,6 +438,7 @@ export function generateSurpriseLook(
     const background = buildBackground(rng, colors, mood);
     const style = pick(rng, stylesForMood(mood, avgL));
     const shadow = shadowForStyle(rng, style);
+    const tuning = tuningForStyle(rng, style, colors);
 
     // Generous padding for editorial mockups; tighter for border/outline.
     const padBase =
@@ -365,12 +480,16 @@ export function generateSurpriseLook(
       frameRoundness: frameRound,
       shadowSize: shadow.size,
       mockupStyle: style,
+      styleTuning: tuning,
       shadowMode: shadow.mode,
       shadowOpacity: shadow.opacity,
+      shadowBlur: shadow.blur,
+      shadowSpread: shadow.spread,
       lightPos: shadow.light,
       noiseOpacity: noise,
+      bgBlur: rng() < 0.35 ? rangeInt(rng, 8, 45) : 0,
       scene,
-      watermarkEnabled: false,
+      watermark: { ...DEFAULT_WATERMARK },
     };
 
     const fp = lookFingerprint(look);
@@ -379,19 +498,24 @@ export function generateSurpriseLook(
 
   // Exhausted uniqueness attempts — still return something fresh-ish.
   const rng = mulberry32(seed >>> 0);
+  const style = pick(rng, MOCKUP_STYLES);
   return {
     background: buildBackground(rng, colors, "vivid"),
     padding: rangeInt(rng, 48, 96),
     cornerRadius: rangeInt(rng, 8, 22),
     frameRoundness: rangeInt(rng, 0, 24),
     shadowSize: rangeInt(rng, 20, 60),
-    mockupStyle: pick(rng, MOCKUP_STYLES),
+    mockupStyle: style,
+    styleTuning: tuningForStyle(rng, style, colors),
     shadowMode: pick(rng, SHADOW_MODES),
     shadowOpacity: rangeInt(rng, 40, 70),
+    shadowBlur: rangeInt(rng, 28, 64),
+    shadowSpread: rangeInt(rng, 0, 24),
     lightPos: { x: range(rng, -0.7, 0.7), y: range(rng, -0.7, 0.4) },
     noiseOpacity: 0,
+    bgBlur: 0,
     scene: pick(rng, SCENES),
-    watermarkEnabled: false,
+    watermark: { ...DEFAULT_WATERMARK },
   };
 }
 
@@ -415,7 +539,7 @@ export function buildMagicPresets(palette: Hsl[]) {
     padding: 64,
     cornerRadius: 16,
     mockupStyle: "default" as MockupStyle,
-    shadowMode: "spread" as ShadowMode,
+    shadowMode: "shadow" as ShadowMode,
     shadowOpacity: 55,
   }));
 }
