@@ -97,32 +97,6 @@ export function parseLinearGradient(value: string): ParsedGradient | null {
   };
 }
 
-/**
- * Converts a CSS gradient angle into Konva start/end points for a canvas of
- * the given size (CSS: 0deg = to top, clockwise).
- */
-export function gradientPoints(angleDeg: number, w: number, h: number) {
-  const rad = ((angleDeg - 90) * Math.PI) / 180;
-  const dx = Math.cos(rad);
-  const dy = Math.sin(rad);
-  const half = (Math.abs(w * dx) + Math.abs(h * dy)) / 2;
-  const cx = w / 2;
-  const cy = h / 2;
-  return {
-    start: { x: cx - dx * half, y: cy - dy * half },
-    end: { x: cx + dx * half, y: cy + dy * half },
-  };
-}
-
-/** Konva flat colorStops array: [offset, color, offset, color, ...] */
-export function konvaColorStops(g: ParsedGradient): (number | string)[] {
-  const out: (number | string)[] = [];
-  for (const s of g.stops) {
-    out.push(s.offset, s.color);
-  }
-  return out;
-}
-
 // ---------- Presets (ported from Snipshot v1) ----------
 
 export const SOLID_COLORS = [

@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef } from "react";
-import type Konva from "konva";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { save } from "@tauri-apps/plugin-dialog";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { EditorCanvas } from "@/components/EditorCanvas";
+import { FramePreview } from "@/components/preview/FramePreview";
 import { ExportToolbar } from "@/components/ExportToolbar";
 import { SidePanel } from "@/components/SidePanel";
 // import { AnnotationToolbar } from "@/components/AnnotationToolbar";
 import { api } from "@/lib/api";
-import { stageToBase64 } from "@/lib/export";
+import { frameToBase64 } from "@/lib/export";
 import { captureResultFromBlob } from "@/lib/import-image";
 import { notify } from "@/lib/toast";
 import { useAppStore } from "@/stores/app";
@@ -37,7 +36,7 @@ export function EditorView() {
   const screenshot = useAppStore((s) => s.screenshot);
   const setScreenshot = useAppStore((s) => s.setScreenshot);
   const config = useAppStore((s) => s.config);
-  const stageRef = useRef<Konva.Stage | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
 
   const handleImport = useCallback(
     (shot: CaptureResult) => {
@@ -108,20 +107,20 @@ export function EditorView() {
           editor.redo();
         } else if (key === "c") {
           e.preventDefault();
-          const stage = stageRef.current;
-          if (!stage) return;
+          const frame = frameRef.current;
+          if (!frame) return;
           try {
-            await api.copyImageClipboard(stageToBase64(stage));
+            await api.copyImageClipboard(await frameToBase64(frame));
           } catch (err) {
             notify.error(String(err));
           }
         } else if (key === "s" && !e.shiftKey) {
           e.preventDefault();
-          const stage = stageRef.current;
-          if (!stage) return;
+          const frame = frameRef.current;
+          if (!frame) return;
           try {
             await api.quickSaveImage({
-              dataB64: stageToBase64(stage, {
+              dataB64: await frameToBase64(frame, {
                 format: config.export.defaultFormat,
                 jpegQuality: config.export.jpegQuality,
               }),
@@ -136,8 +135,8 @@ export function EditorView() {
           }
         } else if (key === "s" && e.shiftKey) {
           e.preventDefault();
-          const stage = stageRef.current;
-          if (!stage) return;
+          const frame = frameRef.current;
+          if (!frame) return;
           try {
             const path = await save({
               defaultPath: `snipshot.${config.export.defaultFormat === "jpeg" ? "jpg" : "png"}`,
@@ -153,7 +152,7 @@ export function EditorView() {
                 ? "jpeg"
                 : "png";
             await api.saveImage(
-              stageToBase64(stage, {
+              await frameToBase64(frame, {
                 format,
                 jpegQuality: config.export.jpegQuality,
               }),
@@ -192,10 +191,10 @@ export function EditorView() {
       <div className="flex min-h-0 flex-1 gap-1.5">
         <SidePanel onImportImage={handleImport} />
         <div className="surface min-h-0 flex-1 overflow-hidden p-1.5">
-          <EditorCanvas screenshot={screenshot} stageRef={stageRef} />
+          <FramePreview screenshot={screenshot} frameRef={frameRef} />
         </div>
       </div>
-      <ExportToolbar stageRef={stageRef} />
+      <ExportToolbar frameRef={frameRef} />
     </div>
   );
 }

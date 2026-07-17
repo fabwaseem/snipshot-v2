@@ -1,37 +1,36 @@
-import type Konva from "konva";
+import { toCanvas } from "html-to-image";
 
 interface ExportOptions {
-  /** Output multiplier relative to the true canvas size (1 = native). */
+  /** Output multiplier relative to the true frame size (1 = native). */
   scale?: number;
   format?: "png" | "jpeg";
   jpegQuality?: number;
 }
 
+/** Selection handles, outlines and edit fields are excluded from exports. */
+function exportFilter(node: Node): boolean {
+  return !(node instanceof Element && node.hasAttribute("data-noexport"));
+}
+
 /**
- * Renders the stage at full output resolution regardless of the on-screen
- * zoom, with the selection transformer hidden. Returns raw base64 (no data
- * URL prefix).
+ * Rasterizes the DOM frame node at full output resolution regardless of the
+ * on-screen zoom (the node is laid out at native pixels and scaled with a CSS
+ * transform, which is reset on the export clone). Returns raw base64.
  */
-export function stageToBase64(
-  stage: Konva.Stage,
+export async function frameToBase64(
+  node: HTMLElement,
   { scale = 1, format = "png", jpegQuality = 95 }: ExportOptions = {},
-): string {
-  const tr = stage.find("Transformer")[0] as Konva.Transformer | undefined;
-  const nodes = tr?.nodes() ?? [];
-  tr?.nodes([]);
-  stage.batchDraw();
-  try {
-    // The stage is zoomed to fit the viewport; divide it back out so the
-    // export is at the true output resolution.
-    const pixelRatio = scale / (stage.scaleX() || 1);
-    const dataUrl = stage.toDataURL({
-      pixelRatio,
-      mimeType: format === "jpeg" ? "image/jpeg" : "image/png",
-      quality: jpegQuality / 100,
-    });
-    return dataUrl.split(",")[1];
-  } finally {
-    tr?.nodes(nodes);
-    stage.batchDraw();
-  }
+): Promise<string> {
+  const canvas = await toCanvas(node, {
+    pixelRatio: scale,
+    filter: exportFilter,
+    includeQueryParams: true,
+    backgroundColor: format === "jpeg" ? "#ffffff" : undefined,
+    style: { transform: "none" },
+  });
+  const dataUrl =
+    format === "jpeg"
+      ? canvas.toDataURL("image/jpeg", jpegQuality / 100)
+      : canvas.toDataURL("image/png");
+  return dataUrl.split(",")[1];
 }

@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import type Konva from "konva";
 import {
   Copy,
   DownloadSimple,
@@ -14,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleGroup } from "@/components/ui/segmented";
 import { Divider } from "@/components/ui/section";
 import { api } from "@/lib/api";
-import { stageToBase64 } from "@/lib/export";
+import { frameToBase64 } from "@/lib/export";
 import { notify } from "@/lib/toast";
 import { useAppStore } from "@/stores/app";
 import { useEditorStore } from "@/stores/editor";
@@ -23,10 +22,10 @@ import { calculateOutputDimensions } from "@/lib/utils";
 const SCALES = ["1", "2", "3"] as const;
 
 interface ExportToolbarProps {
-  stageRef: React.RefObject<Konva.Stage | null>;
+  frameRef: React.RefObject<HTMLDivElement | null>;
 }
 
-export function ExportToolbar({ stageRef }: ExportToolbarProps) {
+export function ExportToolbar({ frameRef }: ExportToolbarProps) {
   const screenshot = useAppStore((s) => s.screenshot);
   const setScreenshot = useAppStore((s) => s.setScreenshot);
   const setView = useAppStore((s) => s.setView);
@@ -49,12 +48,12 @@ export function ExportToolbar({ stageRef }: ExportToolbarProps) {
       )
     : null;
 
-  async function run(fn: (stage: Konva.Stage) => Promise<void>) {
-    const stage = stageRef.current;
-    if (!stage || busy.current) return;
+  async function run(fn: (frame: HTMLElement) => Promise<void>) {
+    const frame = frameRef.current;
+    if (!frame || busy.current) return;
     busy.current = true;
     try {
-      await fn(stage);
+      await fn(frame);
     } catch (e) {
       notify.error(e instanceof Error ? e.message : String(e));
     } finally {
@@ -79,7 +78,7 @@ export function ExportToolbar({ stageRef }: ExportToolbarProps) {
       <Divider className="mx-0.5 h-5 w-px self-center" />
 
       {dims && (
-        <span className="font-mono text-[10px] tabular-nums text-[var(--color-faint)]">
+        <span className="font-mono text-[10px] tabular-nums text-faint">
           {dims.totalWidth * scale} × {dims.totalHeight * scale}
         </span>
       )}
@@ -97,8 +96,10 @@ export function ExportToolbar({ stageRef }: ExportToolbarProps) {
           icon={Copy}
           title="Copy (Ctrl+C)"
           onClick={() =>
-            run(async (stage) => {
-              await api.copyImageClipboard(stageToBase64(stage, { scale }));
+            run(async (frame) => {
+              await api.copyImageClipboard(
+                await frameToBase64(frame, { scale }),
+              );
             })
           }
         >
@@ -111,9 +112,9 @@ export function ExportToolbar({ stageRef }: ExportToolbarProps) {
           iconActive={saved}
           title="Quick save (Ctrl+S)"
           onClick={() =>
-            run(async (stage) => {
+            run(async (frame) => {
               await api.quickSaveImage({
-                dataB64: stageToBase64(stage, {
+                dataB64: await frameToBase64(frame, {
                   scale,
                   format: config.export.defaultFormat,
                   jpegQuality: config.export.jpegQuality,
@@ -136,7 +137,7 @@ export function ExportToolbar({ stageRef }: ExportToolbarProps) {
           icon={DownloadSimple}
           title="Export (Ctrl+Shift+S)"
           onClick={() =>
-            run(async (stage) => {
+            run(async (frame) => {
               const path = await save({
                 defaultPath: `snipshot.${config.export.defaultFormat === "jpeg" ? "jpg" : "png"}`,
                 filters: [
@@ -151,7 +152,7 @@ export function ExportToolbar({ stageRef }: ExportToolbarProps) {
                   ? "jpeg"
                   : "png";
               await api.saveImage(
-                stageToBase64(stage, {
+                await frameToBase64(frame, {
                   scale,
                   format,
                   jpegQuality: config.export.jpegQuality,
