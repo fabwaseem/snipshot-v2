@@ -16,7 +16,7 @@ import {
   DEFAULT_SHADOW_SCENE_ID,
   SHADOW_SCENE_DEFAULTS,
 } from "@/lib/shadow-scenes";
-import { DEFAULT_SHAPE_PACK } from "@/lib/shape-scenes";
+import { DEFAULT_SHAPE_PACK, DEFAULT_SHAPES, type SceneShape } from "@/lib/shape-scenes";
 import type {
   Annotation,
   CustomDimensions,
@@ -52,7 +52,9 @@ interface EditorState {
   sceneShadowId: string;
   sceneShadowOpacity: number;
   shapePack: string;
-  shapeLayout: number;
+  shapes: SceneShape[];
+  /** UI-only — not in undo history. */
+  selectedShapeId: string | null;
   activeTool: EditorTool;
   annotations: Annotation[];
   selectedId: string | null;
@@ -83,7 +85,13 @@ interface EditorState {
   setSceneShadowId: (id: string) => void;
   setSceneShadowOpacity: (n: number) => void;
   setShapePack: (pack: string) => void;
-  setShapeLayout: (n: number) => void;
+  setShapes: (shapes: SceneShape[]) => void;
+  updateShape: (
+    id: string,
+    patch: Partial<SceneShape>,
+    opts?: HistoryPushOptions,
+  ) => void;
+  setSelectedShapeId: (id: string | null) => void;
   setBackgroundColor: (c: string) => void;
   setOutputRatio: (r: OutputRatio) => void;
   setCustomDimensions: (d: CustomDimensions | null) => void;
@@ -136,7 +144,7 @@ const FRAME_DEFAULTS = {
   sceneShadowId: DEFAULT_SHADOW_SCENE_ID,
   sceneShadowOpacity: SHADOW_SCENE_DEFAULTS.opacity,
   shapePack: DEFAULT_SHAPE_PACK,
-  shapeLayout: 0,
+  shapes: DEFAULT_SHAPES,
 };
 
 const stack = new HistoryStack(80);
@@ -164,6 +172,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     ...TOOL_DEFAULTS,
     annotations: [],
     selectedId: null,
+    selectedShapeId: null,
     canUndo: false,
     canRedo: false,
 
@@ -277,9 +286,30 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       if (get().shapePack === shapePack) return;
       commit({ shapePack });
     },
-    setShapeLayout: (shapeLayout) => {
-      if (get().shapeLayout === shapeLayout) return;
-      commit({ shapeLayout });
+    setShapes: (shapes) => {
+      commit({ shapes, selectedShapeId: null });
+    },
+    updateShape: (id, patch, opts = {}) => {
+      const shapes = get().shapes;
+      const idx = shapes.findIndex((s) => s.id === id);
+      if (idx < 0) return;
+      const cur = shapes[idx]!;
+      // Locked shapes only accept lock/unlock toggles.
+      if (cur.locked) {
+        const keys = Object.keys(patch) as (keyof SceneShape)[];
+        if (keys.length !== 1 || keys[0] !== "locked") return;
+      }
+      const next = { ...cur, ...patch };
+      const unchanged = (Object.keys(patch) as (keyof SceneShape)[]).every(
+        (k) => cur[k] === next[k],
+      );
+      if (unchanged) return;
+      const updated = shapes.map((s) => (s.id === id ? next : s));
+      commit({ shapes: updated }, opts);
+    },
+    setSelectedShapeId: (selectedShapeId) => {
+      if (get().selectedShapeId === selectedShapeId) return;
+      set({ selectedShapeId });
     },
     setBackgroundColor: (backgroundColor) => {
       if (get().backgroundColor === backgroundColor) return;
@@ -365,9 +395,11 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       set({
         ...FRAME_DEFAULTS,
         styleTuning: cloneStyleDefaults(),
+        shapes: DEFAULT_SHAPES.map((s) => ({ ...s })),
         ...TOOL_DEFAULTS,
         annotations: [],
         selectedId: null,
+        selectedShapeId: null,
         ...syncFlags(),
       });
     },

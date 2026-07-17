@@ -37,7 +37,7 @@ function applySurpriseLook(look: SurpriseLook) {
     sceneShadowId: look.sceneShadowId,
     sceneShadowOpacity: look.sceneShadowOpacity,
     shapePack: look.shapePack,
-    shapeLayout: look.shapeLayout,
+    shapes: look.shapes,
     watermark: look.watermark,
   });
 }

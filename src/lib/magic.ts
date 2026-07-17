@@ -17,6 +17,8 @@ import {
   DEFAULT_SHAPE_PACK,
   SHAPE_LAYOUTS,
   SHAPE_PACKS,
+  shapesFromLayout,
+  type SceneShape,
   type ShapePackId,
 } from "@/lib/shape-scenes";
 import type {
@@ -57,7 +59,7 @@ export interface SurpriseLook {
   sceneShadowId: string;
   sceneShadowOpacity: number;
   shapePack: ShapePackId;
-  shapeLayout: number;
+  shapes: SceneShape[];
   watermark: WatermarkConfig;
 }
 
@@ -412,7 +414,7 @@ export function lookFingerprint(look: SurpriseLook): string {
     look.sceneShadowId,
     look.sceneShadowOpacity,
     look.shapePack,
-    look.shapeLayout,
+    look.shapes.map((s) => `${s.assetId}:${s.x}:${s.y}:${s.scale}`).join("|"),
     look.padding,
     look.cornerRadius,
     look.frameRoundness,
@@ -516,8 +518,13 @@ export function generateSurpriseLook(
           : SHADOW_SCENE_DEFAULTS.opacity,
       shapePack:
         scene === "shapes" ? pick(rng, [...SHAPE_PACKS]) : DEFAULT_SHAPE_PACK,
-      shapeLayout:
-        scene === "shapes" ? rangeInt(rng, 0, SHAPE_LAYOUTS.length - 1) : 0,
+      shapes:
+        scene === "shapes"
+          ? shapesFromLayout(
+              rangeInt(rng, 0, SHAPE_LAYOUTS.length - 1),
+              `surprise-${seed}`,
+            )
+          : shapesFromLayout(0, "default"),
       watermark: { ...DEFAULT_WATERMARK },
     };
 
@@ -547,7 +554,7 @@ export function generateSurpriseLook(
     sceneShadowId: DEFAULT_SHADOW_SCENE_ID,
     sceneShadowOpacity: SHADOW_SCENE_DEFAULTS.opacity,
     shapePack: DEFAULT_SHAPE_PACK,
-    shapeLayout: 0,
+    shapes: shapesFromLayout(0, "default"),
     watermark: { ...DEFAULT_WATERMARK },
   };
 }

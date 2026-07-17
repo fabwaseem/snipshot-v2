@@ -1,4 +1,5 @@
 import { cloneStyleDefaults, type StyleTuning } from "@/lib/mockup-style";
+import { cloneShapes } from "@/lib/shape-scenes";
 import type { Annotation, MockupStyle } from "@/types";
 import type { EditorSnapshot } from "./types";
 
@@ -29,6 +30,7 @@ export function cloneSnapshot(snap: EditorSnapshot): EditorSnapshot {
     lightPos: { ...snap.lightPos },
     watermark: { ...snap.watermark },
     styleTuning: cloneStyleTuning(snap.styleTuning),
+    shapes: cloneShapes(snap.shapes),
     annotations: cloneAnnotations(snap.annotations),
   };
 }
@@ -62,7 +64,7 @@ export function captureSnapshot(state: SnapshotSource): EditorSnapshot {
     sceneShadowId: state.sceneShadowId,
     sceneShadowOpacity: state.sceneShadowOpacity,
     shapePack: state.shapePack,
-    shapeLayout: state.shapeLayout,
+    shapes: state.shapes,
     annotations: state.annotations,
   });
 }
@@ -70,10 +72,12 @@ export function captureSnapshot(state: SnapshotSource): EditorSnapshot {
 /** Fields to write back into the store when restoring a snapshot. */
 export function snapshotToState(snap: EditorSnapshot): EditorSnapshot & {
   selectedId: null;
+  selectedShapeId: null;
 } {
   return {
     ...cloneSnapshot(snap),
     selectedId: null,
+    selectedShapeId: null,
   };
 }
 

@@ -270,6 +270,9 @@ export function AnnotationLayer({ width, height }: AnnotationLayerProps) {
         inset: 0,
         cursor: activeTool !== "select" ? "crosshair" : undefined,
         touchAction: "none",
+        // Let shapes (and other layers) receive clicks in select mode;
+        // individual annotations still set pointer-events: auto.
+        pointerEvents: activeTool === "select" ? "none" : "auto",
       }}
       onPointerDown={onRootPointerDown}
       onPointerMove={onRootPointerMove}

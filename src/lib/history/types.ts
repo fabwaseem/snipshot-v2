@@ -1,4 +1,5 @@
 import type { StyleTuning } from "@/lib/mockup-style";
+import type { SceneShape } from "@/lib/shape-scenes";
 import type {
   Annotation,
   CustomDimensions,
@@ -40,8 +41,8 @@ export interface EditorSnapshot {
   sceneShadowOpacity: number;
   /** 3D shape pack when scene === "shapes". */
   shapePack: string;
-  /** Index into SHAPE_LAYOUTS. */
-  shapeLayout: number;
+  /** Editable shape instances around the mockup. */
+  shapes: SceneShape[];
   annotations: Annotation[];
 }
 

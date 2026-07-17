@@ -84,7 +84,7 @@ export function Slider({
 
   const display =
     unit === "%" || unit === "°" || unit === "px"
-      ? `${value}${unit}`
+      ? `${Math.round(value)}${unit}`
       : unit
         ? `${value}${unit}`
         : String(value);

@@ -45,7 +45,8 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
   const sceneShadowId = useEditorStore((s) => s.sceneShadowId);
   const sceneShadowOpacity = useEditorStore((s) => s.sceneShadowOpacity);
   const shapePack = useEditorStore((s) => s.shapePack);
-  const shapeLayout = useEditorStore((s) => s.shapeLayout);
+  const shapes = useEditorStore((s) => s.shapes);
+  const setSelectedShapeId = useEditorStore((s) => s.setSelectedShapeId);
   const activeShapePack: ShapePackId = isShapePack(shapePack)
     ? shapePack
     : "glass-blue";
@@ -131,6 +132,11 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
         {/* export node: native pixels, scaled with a transform */}
         <div
           ref={frameRef}
+          onPointerDown={
+            scene === "shapes"
+              ? () => setSelectedShapeId(null)
+              : undefined
+          }
           style={{
             position: "absolute",
             left: 0,
@@ -192,7 +198,9 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
             }}
           >
             {!hideMockup && (
-              <div style={{ position: "relative", zIndex: 1 }}>
+              <div
+                style={{ position: "relative", zIndex: 1, pointerEvents: "none" }}
+              >
                 <Mockup
                   src={src}
                   style={mockupStyle}
@@ -209,9 +217,10 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
             {scene === "shapes" && (
               <ShapeSceneObjects
                 pack={activeShapePack}
-                layoutIndex={shapeLayout}
+                shapes={shapes}
                 width={drawW}
                 height={drawH}
+                interactive
               />
             )}
           </div>

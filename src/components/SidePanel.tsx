@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   DotsThree,
   Eye,
   EyeSlash,
+  LockSimple,
+  LockSimpleOpen,
   Shuffle,
   Sparkle,
   UploadSimple,
@@ -17,7 +19,7 @@ import {
   Section,
   SwatchGrid,
 } from "@/components/ui/section";
-import { Segmented, ToggleGroup } from "@/components/ui/segmented";
+import { ToggleGroup } from "@/components/ui/segmented";
 import { SidePopover } from "@/components/ui/side-popover";
 import { Slider } from "@/components/ui/slider";
 import { useEditorStore } from "@/stores/editor";
@@ -58,6 +60,7 @@ import {
   SHAPE_LAYOUTS,
   SHAPE_PACKS,
   shapePackThumb,
+  shapesFromLayoutPreservingLocked,
   type ShapePackId,
 } from "@/lib/shape-scenes";
 import { calculateOutputDimensions, cn, dataUrlFromCapture } from "@/lib/utils";
@@ -876,23 +879,31 @@ function ShadowScenePicker() {
 function ShapeScenePicker() {
   const shapePackRaw = useEditorStore((s) => s.shapePack);
   const setShapePack = useEditorStore((s) => s.setShapePack);
-  const shapeLayout = useEditorStore((s) => s.shapeLayout);
-  const setShapeLayout = useEditorStore((s) => s.setShapeLayout);
+  const setShapes = useEditorStore((s) => s.setShapes);
+  const shapes = useEditorStore((s) => s.shapes);
+  const selectedShapeId = useEditorStore((s) => s.selectedShapeId);
+  const setSelectedShapeId = useEditorStore((s) => s.setSelectedShapeId);
+  const updateShape = useEditorStore((s) => s.updateShape);
+  const lastLayoutRef = useRef(0);
 
   const pack: ShapePackId = isShapePack(shapePackRaw)
     ? shapePackRaw
     : DEFAULT_SHAPE_PACK;
-  const layoutCount = SHAPE_LAYOUTS.length;
-  const index =
-    ((shapeLayout % layoutCount) + layoutCount) % layoutCount;
+
+  const selected = shapes.find((s) => s.id === selectedShapeId) ?? null;
 
   const randomizeLayout = () => {
+    const layoutCount = SHAPE_LAYOUTS.length;
     if (layoutCount <= 1) return;
-    // Pick a different layout; keep the current pack.
     let next = Math.floor(Math.random() * (layoutCount - 1));
-    if (next >= index) next += 1;
-    setShapeLayout(next);
+    if (next >= lastLayoutRef.current) next += 1;
+    lastLayoutRef.current = next;
+    setShapes(
+      shapesFromLayoutPreservingLocked(shapes, next, `r${Date.now()}`),
+    );
   };
+
+  const locked = !!selected?.locked;
 
   return (
     <div className="space-y-3">
@@ -938,6 +949,133 @@ function ShapeScenePicker() {
         <PhIcon icon={Shuffle} size={14} weight="bold" />
         Randomize positions
       </button>
+
+      {selected && (
+        <div className="space-y-2 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-inset)] p-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--color-faint)]">
+              Selected shape
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                title={locked ? "Unlock shape" : "Lock shape"}
+                onClick={() =>
+                  updateShape(selected.id, { locked: !locked })
+                }
+                className={cn(
+                  "flex h-6 w-6 items-center justify-center rounded-[var(--radius-xs)] transition-colors",
+                  locked
+                    ? "bg-[var(--color-accent)] text-[var(--color-accent-ink)]"
+                    : "text-[var(--color-muted)] hover:bg-white/6 hover:text-[var(--color-fg)]",
+                )}
+              >
+                <PhIcon
+                  icon={locked ? LockSimple : LockSimpleOpen}
+                  size={13}
+                  weight="bold"
+                />
+              </button>
+              <button
+                type="button"
+                className="text-[10px] text-[var(--color-muted)] hover:text-[var(--color-fg)]"
+                onClick={() => setSelectedShapeId(null)}
+              >
+                Done
+              </button>
+            </div>
+          </div>
+
+          {locked && (
+            <p className="text-[10px] leading-snug text-[var(--color-faint)]">
+              Locked — style and position are frozen. Unlock to edit.
+            </p>
+          )}
+
+          <fieldset
+            disabled={locked}
+            className={cn("space-y-2 border-0 p-0", locked && "opacity-45")}
+          >
+            <Slider
+              label="Opacity"
+              value={selected.opacity}
+              min={0}
+              max={100}
+              unit="%"
+              onChange={(opacity) =>
+                updateShape(selected.id, { opacity }, {
+                  coalesceKey: `shape-opacity:${selected.id}`,
+                })
+              }
+              compact
+            />
+            <Slider
+              label="Size"
+              value={Math.round(selected.scale * 100)}
+              min={20}
+              max={220}
+              unit="%"
+              onChange={(v) =>
+                updateShape(selected.id, { scale: v / 100 }, {
+                  coalesceKey: `shape-scale:${selected.id}`,
+                })
+              }
+              compact
+            />
+            <Slider
+              label="Blur"
+              value={Math.round(selected.blurEm * 100)}
+              min={0}
+              max={80}
+              unit="%"
+              onChange={(v) =>
+                updateShape(selected.id, { blurEm: v / 100 }, {
+                  coalesceKey: `shape-blur:${selected.id}`,
+                })
+              }
+              compact
+            />
+            <Slider
+              label="Rotate"
+              value={Math.round(selected.rotate)}
+              min={-180}
+              max={180}
+              unit="°"
+              onChange={(rotate) =>
+                updateShape(selected.id, { rotate }, {
+                  coalesceKey: `shape-rotate:${selected.id}`,
+                })
+              }
+              compact
+            />
+
+            <div className="space-y-1">
+              <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--color-faint)]">
+                Layer
+              </div>
+              <ToggleGroup
+                value={selected.zIndex < 0 ? "behind" : "front"}
+                onChange={(v) =>
+                  updateShape(selected.id, {
+                    zIndex: v === "behind" ? -1 : 1,
+                  })
+                }
+                grow
+                options={[
+                  { id: "behind", label: "Behind" },
+                  { id: "front", label: "Front" },
+                ]}
+              />
+            </div>
+          </fieldset>
+        </div>
+      )}
+
+      {!selected && (
+        <p className="text-[10px] leading-snug text-[var(--color-faint)]">
+          Click a shape on the preview to select and drag it.
+        </p>
+      )}
     </div>
   );
 }
@@ -998,6 +1136,67 @@ function MatchedBackgrounds() {
 
 // ---------- Background picker ----------
 
+function TransparentBgIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" aria-hidden>
+      <rect width="24" height="24" rx="6" fill="url(#bg-trans-pat)" fillOpacity="0.45" />
+      <rect width="23" height="23" x="0.5" y="0.5" rx="5.5" stroke="currentColor" strokeOpacity="0.2" />
+      <defs>
+        <pattern id="bg-trans-pat" width="8" height="8" patternUnits="userSpaceOnUse">
+          <rect width="4" height="4" fill="#c8c8c8" />
+          <rect x="4" y="4" width="4" height="4" fill="#c8c8c8" />
+          <rect x="4" width="4" height="4" fill="#8e8e8e" />
+          <rect y="4" width="4" height="4" fill="#8e8e8e" />
+        </pattern>
+      </defs>
+    </svg>
+  );
+}
+
+function ColorBgIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+      <path
+        fill="currentColor"
+        d="m14.438 10.609-3.542 3.559c-.316.315-.719.425-1.051.073-.34-.377-.269-.724.088-1.088l3.513-3.565-.533-.536-6.364 6.403C4.198 17.823 5.279 17.51 4 19.326l.627.674c1.744-1.281 1.556-.072 3.946-2.466l6.392-6.398zm1.621 1.407.189-.211c.354-.382.378-.827-.01-1.215L16 10.351c1.163-1.051 2.484-1.223 3.283-2.042 1.132-1.147.769-2.759-.031-3.564-.794-.807-2.377-1.152-3.54-.031-.82.797-.984 2.135-2.028 3.306l-.235-.24c-.379-.385-.829-.364-1.209-.01l-.204.19c-.463.43-.367.833.018 1.223l2.79 2.81c.391.393.793.484 1.215.023"
+      />
+    </svg>
+  );
+}
+
+function GradientBgIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+      <path
+        fill="currentColor"
+        d="M15.7 10.845H22V22H2V10.845h6.299v5.576H15.7zM15.7 2H8.299v5.576H15.7z"
+      />
+    </svg>
+  );
+}
+
+function ImageBgIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+      <path
+        fill="currentColor"
+        d="M15.9 3C18.95 3 21 5.14 21 8.325v7.35C21 18.859 18.95 21 15.899 21h-7.8C5.049 21 3 18.859 3 15.675v-7.35C3 5.14 5.049 3 8.099 3zm.992 9.495c-.964-.602-1.709.243-1.91.513-.194.261-.36.549-.536.837-.429.711-.92 1.53-1.771 2.006-1.236.685-2.175.054-2.85-.405a5 5 0 0 0-.745-.44c-.604-.261-1.148.036-1.955 1.062-.424.536-.844 1.067-1.269 1.596-.255.317-.194.806.149 1.017.548.337 1.216.519 1.97.519h7.585c.428 0 .857-.059 1.266-.193a3.33 3.33 0 0 0 2.035-1.9c.322-.765.479-1.694.177-2.467-.1-.256-.25-.495-.461-.705-.553-.549-1.07-1.061-1.685-1.44M8.848 6.6a2.251 2.251 0 0 0 0 4.5c1.24 0 2.25-1.01 2.25-2.25 0-1.241-1.01-2.25-2.25-2.25"
+      />
+    </svg>
+  );
+}
+
+const BG_TYPE_OPTIONS: {
+  id: BackgroundType;
+  label: string;
+  icon: ReactNode;
+}[] = [
+  { id: "transparent", label: "Transparent", icon: <TransparentBgIcon /> },
+  { id: "solid", label: "Color", icon: <ColorBgIcon /> },
+  { id: "gradient", label: "Gradient", icon: <GradientBgIcon /> },
+  { id: "image", label: "Image", icon: <ImageBgIcon /> },
+];
+
 function BackgroundPicker() {
   const backgroundColor = useEditorStore((s) => s.backgroundColor);
   const setBackgroundColor = useEditorStore((s) => s.setBackgroundColor);
@@ -1035,17 +1234,38 @@ function BackgroundPicker() {
 
   return (
     <Section label="Background">
-      <Segmented<BackgroundType>
-        value={bgType}
-        onChange={switchType}
-        size="sm"
-        options={[
-          { id: "transparent", label: "None" },
-          { id: "solid", label: "Color" },
-          { id: "gradient", label: "Gradient" },
-          { id: "image", label: "Image" },
-        ]}
-      />
+      <div className="grid grid-cols-4 gap-1">
+        {BG_TYPE_OPTIONS.map((opt) => {
+          const active = bgType === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => switchType(opt.id)}
+              className="group flex flex-col items-center gap-1"
+            >
+              <div
+                className={cn(
+                  "flex aspect-square w-full items-center justify-center rounded-[var(--radius-sm)] border transition-colors",
+                  active
+                    ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)] ring-1 ring-[var(--color-accent)]"
+                    : "border-[var(--color-border)] bg-[var(--color-inset)] text-[var(--color-muted)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-fg)]",
+                )}
+              >
+                {opt.icon}
+              </div>
+              <span
+                className={cn(
+                  "w-full truncate text-center text-[9px] font-medium",
+                  active ? "text-[var(--color-fg)]" : "text-[var(--color-faint)]",
+                )}
+              >
+                {opt.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
       {bgType === "solid" && (
         <div className="space-y-2.5">
