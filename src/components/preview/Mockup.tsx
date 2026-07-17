@@ -1,5 +1,12 @@
 import type { CSSProperties } from "react";
 import type { MockupStyle } from "@/types";
+import {
+  lighten,
+  opacityFactor,
+  sizeFactor,
+  withAlpha,
+  type StyleTuning,
+} from "@/lib/mockup-style";
 import { clamp } from "./shadow";
 
 interface MockupProps {
@@ -12,6 +19,7 @@ interface MockupProps {
   radius: number;
   /** CSS box-shadow value, or undefined for no shadow. */
   shadow: string | undefined;
+  tuning: StyleTuning;
 }
 
 function box(
@@ -32,7 +40,10 @@ function box(
   };
 }
 
-/** Screenshot plus its style decoration (glass, card, stack, retro, ...). */
+const joinShadows = (...parts: (string | undefined)[]) =>
+  parts.filter(Boolean).join(", ") || undefined;
+
+/** Screenshot plus its style decoration (glass, stack, retro, ...). */
 export function Mockup({
   src,
   style,
@@ -42,213 +53,200 @@ export function Mockup({
   height,
   radius,
   shadow,
+  tuning,
 }: MockupProps) {
   const minDim = Math.min(width, height);
-  const g = clamp(minDim * 0.035, 10, 40);
+  const sf = sizeFactor(tuning.size);
+  const of = opacityFactor(tuning.opacity);
+  const color = tuning.color;
+  // Sleek base gutter, scaled by size.
+  const g = clamp(minDim * 0.02 * sf, 4, 28);
   const rad = Math.min(radius, width / 2, height / 2);
 
-  const img = (withShadow?: boolean) => (
-    <img
-      src={src}
-      alt=""
-      draggable={false}
+  /**
+   * Screenshot box. `overlayShadow` renders inset effects ABOVE the image
+   * (an inset box-shadow on an <img> itself is painted behind its pixels).
+   */
+  const img = (opts?: {
+    shadow?: string;
+    overlayShadow?: string;
+  }) => (
+    <div
       style={box(x, y, width, height, {
         borderRadius: rad,
-        boxShadow: withShadow ? shadow : undefined,
-        userSelect: "none",
+        boxShadow: opts?.shadow,
       })}
-    />
+    >
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        style={{
+          display: "block",
+          width: "100%",
+          height: "100%",
+          borderRadius: rad,
+          userSelect: "none",
+        }}
+      />
+      {opts?.overlayShadow && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            borderRadius: rad,
+            boxShadow: opts.overlayShadow,
+          }}
+        />
+      )}
+    </div>
   );
 
-  // Padded plate behind the screenshot. Border is drawn with an outline-style
-  // box-shadow ring so it doesn't affect layout size.
-  const wrapper = (
+  /** Thin decorative plate behind the screenshot. */
+  const plate = (
     fill: string,
-    border?: { color: string; width: number },
-    pad = g,
-    wrapRad = rad + g,
-    extra?: CSSProperties,
+    opts?: {
+      ring?: string;
+      pad?: number;
+      rad?: number;
+      inner?: string;
+    },
   ) => {
-    const ring = border
-      ? `0 0 0 ${border.width}px ${border.color}`
-      : undefined;
-    const shadows = [ring, shadow].filter(Boolean).join(", ") || undefined;
+    const pad = opts?.pad ?? g;
+    const wrapRad = opts?.rad ?? rad + pad;
     return (
       <div
         style={box(x - pad, y - pad, width + pad * 2, height + pad * 2, {
           background: fill,
           borderRadius: wrapRad,
-          boxShadow: shadows,
-          ...extra,
+          boxShadow: joinShadows(opts?.ring, opts?.inner, shadow),
         })}
       />
     );
   };
 
   switch (style) {
-    case "glass-light":
+    case "glass": {
+      // One glass: tint + opacity cover light/dark/liquid looks.
+      const pad = g * 1.05;
+      const lRad = rad + pad * 1.2;
+      const a = of;
       return (
         <>
-          {wrapper("rgba(255,255,255,0.30)", {
-            color: "rgba(255,255,255,0.5)",
-            width: 1.5,
-          })}
-          {img()}
-        </>
-      );
-    case "glass-dark":
-      return (
-        <>
-          {wrapper("rgba(8,10,16,0.45)", {
-            color: "rgba(255,255,255,0.18)",
-            width: 1.5,
-          })}
-          {img()}
-        </>
-      );
-    case "liquid-glass": {
-      const pad = g * 1.25;
-      const lRad = rad + pad * 1.4;
-      return (
-        <>
-          {wrapper(
-            "linear-gradient(180deg, rgba(255,255,255,0.38), rgba(255,255,255,0.10))",
-            { color: "rgba(255,255,255,0.65)", width: 1.5 },
-            pad,
-            lRad,
+          {plate(
+            `linear-gradient(165deg, ${withAlpha(color, 0.58 * a)} 0%, ${withAlpha(color, 0.18 * a)} 45%, ${withAlpha(color, 0.12 * a)} 55%, ${withAlpha(color, 0.36 * a)} 100%)`,
+            {
+              pad,
+              rad: lRad,
+              ring: `0 0 0 1px ${withAlpha(color, 0.55 * a)}`,
+              inner: `inset 0 1px 1px ${withAlpha("#ffffff", 0.65 * a)}, inset 0 -1px 1px ${withAlpha(color, 0.25 * a)}`,
+            },
           )}
-          <div
-            style={box(
-              x - pad + 3,
-              y - pad + 3,
-              width + pad * 2 - 6,
-              height + pad * 2 - 6,
-              {
-                borderRadius: Math.max(0, lRad - 3),
-                boxShadow: "0 0 0 1px rgba(255,255,255,0.25)",
-              },
-            )}
-          />
-          {img()}
+          {img({
+            overlayShadow: `inset 0 0 0 1px ${withAlpha(color, 0.28 * a)}, 0 1px 5px rgba(0,0,0,${(0.14 * a).toFixed(3)})`,
+          })}
         </>
       );
     }
-    case "inset-light":
-      return (
-        <>
-          {wrapper("#f5f5f7", { color: "rgba(0,0,0,0.08)", width: 1 })}
-          {img()}
-        </>
-      );
-    case "inset-dark":
-      return (
-        <>
-          {wrapper("#191a20", { color: "rgba(255,255,255,0.10)", width: 1 })}
-          {img()}
-        </>
-      );
-    case "outline": {
-      const pad = g * 0.6;
-      return (
-        <>
-          <div
-            style={box(x - pad, y - pad, width + pad * 2, height + pad * 2, {
-              borderRadius: rad + pad,
-              boxShadow: "0 0 0 2px rgba(255,255,255,0.75)",
-            })}
-          />
-          {img(true)}
-        </>
-      );
+    case "inset": {
+      // Depth from size; intensity from opacity. Soft recessed lip.
+      const d = 1.4 + 4.2 * sf;
+      const blur = 3.5 + 8 * sf;
+      return img({
+        shadow: `0 1px 0 ${withAlpha("#ffffff", 0.28 * of)}`,
+        overlayShadow: [
+          `inset 0 ${d.toFixed(1)}px ${blur.toFixed(1)}px ${withAlpha("#000000", 0.55 * of)}`,
+          `inset 0 0 0 1px ${withAlpha("#000000", 0.28 * of)}`,
+          `inset 0 -1px 0 ${withAlpha("#ffffff", 0.16 * of)}`,
+        ].join(", "),
+      });
     }
     case "border": {
-      const b = clamp(minDim * 0.015, 4, 12);
+      // Gap = distance from image; weight = stroke thickness.
+      // Gap 0 → stroke sits flush on the image (classic border).
+      const gap = clamp(minDim * 0.012 * sizeFactor(tuning.gap), 0, 48);
+      const weight = clamp(1 + sizeFactor(tuning.weight) * 5.5, 1, 18);
+      const stroke = withAlpha(color, of);
+      if (gap < 0.5) {
+        return img({
+          shadow: joinShadows(`0 0 0 ${weight}px ${stroke}`, shadow),
+        });
+      }
       return (
-        <img
-          src={src}
-          alt=""
-          draggable={false}
-          style={box(x, y, width, height, {
-            borderRadius: rad,
-            boxShadow: [`0 0 0 ${b}px #ffffff`, shadow]
-              .filter(Boolean)
-              .join(", "),
-            userSelect: "none",
-          })}
-        />
+        <>
+          <div
+            style={box(x - gap, y - gap, width + gap * 2, height + gap * 2, {
+              borderRadius: rad + gap,
+              boxShadow: `0 0 0 ${weight}px ${stroke}`,
+            })}
+          />
+          {img({ shadow })}
+        </>
       );
     }
     case "retro": {
-      const off = clamp(minDim * 0.03, 8, 24);
+      // Hard offset shadow; angle spins it a full 360° around the image.
+      const off = clamp(minDim * 0.022 * sf, 4, 22);
+      const stroke = clamp(1.5 + sf, 1.5, 4);
+      const fill = withAlpha(color, of);
+      const radAng = (tuning.angle * Math.PI) / 180;
+      const dx = Math.cos(radAng) * off;
+      const dy = Math.sin(radAng) * off;
       return (
         <>
           <div
-            style={box(x + off, y + off, width, height, {
+            style={box(x + dx, y + dy, width, height, {
               borderRadius: rad,
-              background: "rgba(0,0,0,0.9)",
+              background: fill,
             })}
           />
-          <img
-            src={src}
-            alt=""
-            draggable={false}
-            style={box(x, y, width, height, {
-              borderRadius: rad,
-              boxShadow: "0 0 0 3px rgba(0,0,0,0.9)",
-              userSelect: "none",
-            })}
-          />
+          {img({
+            overlayShadow: `inset 0 0 0 ${stroke}px ${fill}`,
+            shadow: `0 0 0 ${stroke}px ${fill}`,
+          })}
         </>
       );
     }
-    case "card":
-      return (
-        <>
-          {wrapper("#ffffff", undefined, g * 1.2, rad + g)}
-          {img()}
-        </>
-      );
     case "stack": {
-      const off = clamp(minDim * 0.035, 10, 30);
+      // Configurable fan: N layers, any 360° direction, per-layer twist.
+      const count = Math.round(clamp(tuning.layers, 1, 6));
+      const off = clamp(minDim * 0.028 * sf, 5, 36);
+      const radAng = (tuning.angle * Math.PI) / 180;
+      const dx = Math.cos(radAng);
+      const dy = Math.sin(radAng);
+      const twist = tuning.rotation;
+
+      const layers = [];
+      for (let i = count; i >= 1; i--) {
+        const dist = off * i;
+        const t = i / (count + 1);
+        // Farther layers: lighter + more transparent.
+        const fill = withAlpha(
+          lighten(color, 0.15 + 0.55 * t),
+          (0.28 + 0.55 * (1 - t)) * of,
+        );
+        const rot = twist * i;
+        layers.push(
+          <div
+            key={i}
+            style={box(x + dx * dist, y + dy * dist, width, height, {
+              borderRadius: rad,
+              background: fill,
+              boxShadow: `0 2px 10px rgba(0,0,0,${(0.1 * of).toFixed(3)})`,
+              transform: rot ? `rotate(${rot}deg)` : undefined,
+              transformOrigin: "center center",
+            })}
+          />,
+        );
+      }
       return (
         <>
-          <div
-            style={box(x - off * 2, y + off * 2, width, height, {
-              borderRadius: rad,
-              background: "rgba(255,255,255,0.16)",
-            })}
-          />
-          <div
-            style={box(x - off, y + off, width, height, {
-              borderRadius: rad,
-              background: "rgba(255,255,255,0.32)",
-            })}
-          />
-          {img(true)}
-        </>
-      );
-    }
-    case "stack-2": {
-      const off = clamp(minDim * 0.04, 12, 34);
-      return (
-        <>
-          <div
-            style={box(x + width * 0.08, y - off * 2, width * 0.84, height, {
-              borderRadius: rad,
-              background: "rgba(255,255,255,0.16)",
-            })}
-          />
-          <div
-            style={box(x + width * 0.04, y - off, width * 0.92, height, {
-              borderRadius: rad,
-              background: "rgba(255,255,255,0.32)",
-            })}
-          />
-          {img(true)}
+          {layers}
+          {img({ shadow })}
         </>
       );
     }
     default:
-      return img(true);
+      return img({ shadow });
   }
 }

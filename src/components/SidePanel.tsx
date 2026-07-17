@@ -3,7 +3,6 @@ import {
   DiceFive,
   Eye,
   EyeSlash,
-  ImageSquare,
   TextT,
   UploadSimple,
   Waves,
@@ -21,7 +20,10 @@ import { Segmented, ToggleGroup } from "@/components/ui/segmented";
 import { Slider } from "@/components/ui/slider";
 import { useEditorStore } from "@/stores/editor";
 import { useAppStore } from "@/stores/app";
-import { importImageFromDialog } from "@/lib/import-image";
+import {
+  captureResultFromBlob,
+  importImageFromDialog,
+} from "@/lib/import-image";
 import { notify } from "@/lib/toast";
 import {
   detectBackgroundType,
@@ -38,6 +40,12 @@ import {
   useImagePalette,
   type SurpriseLook,
 } from "@/lib/magic";
+import {
+  isStyleTuningDirty,
+  STYLE_COLOR_PRESETS,
+  STYLE_CONTROL_LABELS,
+  STYLE_CONTROLS,
+} from "@/lib/mockup-style";
 import { calculateOutputDimensions, cn, dataUrlFromCapture } from "@/lib/utils";
 import type {
   CaptureResult,
@@ -49,19 +57,20 @@ import type {
 const RECENT_LIMIT = 40;
 
 function applySurpriseLook(look: SurpriseLook) {
-  const s = useEditorStore.getState();
-  s.setBackgroundColor(look.background);
-  s.setPadding(look.padding);
-  s.setCornerRadius(look.cornerRadius);
-  s.setFrameRoundness(look.frameRoundness);
-  s.setShadowSize(look.shadowSize);
-  s.setMockupStyle(look.mockupStyle);
-  s.setShadowMode(look.shadowMode);
-  s.setShadowOpacity(look.shadowOpacity);
-  s.setLightPos(look.lightPos);
-  s.setNoiseOpacity(look.noiseOpacity);
-  s.setScene(look.scene);
-  s.setWatermarkEnabled(look.watermarkEnabled);
+  useEditorStore.getState().applyDocument({
+    backgroundColor: look.background,
+    padding: look.padding,
+    cornerRadius: look.cornerRadius,
+    frameRoundness: look.frameRoundness,
+    shadowSize: look.shadowSize,
+    mockupStyle: look.mockupStyle,
+    shadowMode: look.shadowMode,
+    shadowOpacity: look.shadowOpacity,
+    lightPos: look.lightPos,
+    noiseOpacity: look.noiseOpacity,
+    scene: look.scene,
+    watermarkEnabled: look.watermarkEnabled,
+  });
 }
 
 function SurpriseMeButton() {
@@ -127,83 +136,227 @@ function SurpriseMeButton() {
 
 const MOCKUP_STYLES: { id: MockupStyle; label: string }[] = [
   { id: "default", label: "Default" },
-  { id: "glass-light", label: "Glass Light" },
-  { id: "glass-dark", label: "Glass Dark" },
-  { id: "liquid-glass", label: "Liquid Glass" },
-  { id: "inset-light", label: "Inset Light" },
-  { id: "inset-dark", label: "Inset Dark" },
-  { id: "outline", label: "Outline" },
+  { id: "glass", label: "Glass" },
+  { id: "inset", label: "Inset" },
   { id: "border", label: "Border" },
   { id: "retro", label: "Retro" },
-  { id: "card", label: "Card" },
   { id: "stack", label: "Stack" },
-  { id: "stack-2", label: "Stack 2" },
 ];
 
-function StylePreview({ id }: { id: MockupStyle }) {
-  const screen = (
-    <div className="h-full w-full rounded-[3px] bg-gradient-to-br from-slate-200 to-slate-400" />
-  );
-  const box = (wrapClass: string, wrapStyle?: React.CSSProperties, innerStyle?: React.CSSProperties) => (
-    <div className={cn("absolute inset-[24%]", wrapClass)} style={wrapStyle}>
-      <div className="h-full w-full" style={innerStyle}>
-        {screen}
+function StyleOptions() {
+  const mockupStyle = useEditorStore((s) => s.mockupStyle);
+  const tuning = useEditorStore((s) => s.styleTuning[s.mockupStyle]);
+  const updateStyleTuning = useEditorStore((s) => s.updateStyleTuning);
+  const resetStyleTuning = useEditorStore((s) => s.resetStyleTuning);
+
+  const controls = STYLE_CONTROLS[mockupStyle];
+  if (!controls.length) return null;
+
+  const labels = STYLE_CONTROL_LABELS[mockupStyle];
+  const dirty = isStyleTuningDirty(mockupStyle, tuning);
+
+  return (
+    <div className="inset space-y-2 p-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--color-faint)]">
+          Customize
+        </span>
+        {dirty && (
+          <button
+            type="button"
+            onClick={resetStyleTuning}
+            className="text-[10px] text-[var(--color-muted)] transition-colors hover:text-[var(--color-accent)]"
+          >
+            Reset
+          </button>
+        )}
       </div>
+
+      {controls.includes("size") && (
+        <Slider
+          label={labels.size ?? "Size"}
+          value={tuning.size}
+          min={0}
+          max={100}
+          unit="%"
+          onChange={(size) => updateStyleTuning({ size })}
+          compact
+        />
+      )}
+
+      {controls.includes("gap") && (
+        <Slider
+          label={labels.gap ?? "Gap"}
+          value={tuning.gap}
+          min={0}
+          max={100}
+          unit="%"
+          onChange={(gap) => updateStyleTuning({ gap })}
+          compact
+        />
+      )}
+
+      {controls.includes("weight") && (
+        <Slider
+          label={labels.weight ?? "Weight"}
+          value={tuning.weight}
+          min={0}
+          max={100}
+          unit="%"
+          onChange={(weight) => updateStyleTuning({ weight })}
+          compact
+        />
+      )}
+
+      {controls.includes("layers") && (
+        <Slider
+          label={labels.layers ?? "Layers"}
+          value={tuning.layers}
+          min={1}
+          max={6}
+          step={1}
+          unit=""
+          onChange={(layers) => updateStyleTuning({ layers })}
+          compact
+        />
+      )}
+
+      {controls.includes("angle") && (
+        <Slider
+          label={labels.angle ?? "Direction"}
+          value={tuning.angle}
+          min={0}
+          max={360}
+          unit="°"
+          onChange={(angle) => updateStyleTuning({ angle })}
+          compact
+        />
+      )}
+
+      {controls.includes("rotation") && (
+        <Slider
+          label={labels.rotation ?? "Twist"}
+          value={tuning.rotation}
+          min={-45}
+          max={45}
+          unit="°"
+          onChange={(rotation) => updateStyleTuning({ rotation })}
+          compact
+        />
+      )}
+
+      {controls.includes("opacity") && (
+        <Slider
+          label={labels.opacity ?? "Opacity"}
+          value={tuning.opacity}
+          min={0}
+          max={100}
+          unit="%"
+          onChange={(opacity) => updateStyleTuning({ opacity })}
+          compact
+        />
+      )}
+
+      {controls.includes("color") && (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--color-muted)]">
+              {labels.color ?? "Color"}
+            </span>
+            <label className="relative flex h-5 w-5 cursor-pointer overflow-hidden rounded-[var(--radius-xs)] border border-[var(--color-border)] shadow-inner">
+              <span
+                className="absolute inset-0"
+                style={{ background: tuning.color }}
+              />
+              <input
+                type="color"
+                value={
+                  /^#[0-9a-fA-F]{6}$/.test(tuning.color)
+                    ? tuning.color
+                    : "#ffffff"
+                }
+                onChange={(e) => updateStyleTuning({ color: e.target.value })}
+                className="absolute inset-0 cursor-pointer opacity-0"
+                title="Pick color"
+              />
+            </label>
+          </div>
+          <div className="grid grid-cols-8 gap-1">
+            {STYLE_COLOR_PRESETS.map((c) => {
+              const active =
+                tuning.color.toLowerCase() === c.toLowerCase();
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  title={c}
+                  onClick={() => updateStyleTuning({ color: c })}
+                  className={cn(
+                    "aspect-square rounded-[var(--radius-xs)] border transition-transform hover:scale-105",
+                    active
+                      ? "border-[var(--color-fg)] ring-1 ring-[var(--color-fg)]"
+                      : "border-[var(--color-border)]",
+                  )}
+                  style={{ background: c }}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
-  switch (id) {
-    case "glass-light":
-      return box("rounded-[5px] bg-white/35 p-[3px] ring-1 ring-white/50");
-    case "glass-dark":
-      return box("rounded-[5px] bg-black/45 p-[3px] ring-1 ring-white/20");
-    case "liquid-glass":
-      return box("rounded-[8px] bg-gradient-to-b from-white/40 to-white/10 p-[4px] ring-1 ring-white/60");
-    case "inset-light":
-      return box("rounded-[5px] bg-[#f5f5f7] p-[3px]");
-    case "inset-dark":
-      return box("rounded-[5px] bg-[#191a20] p-[3px] ring-1 ring-white/10");
-    case "outline":
-      return box("rounded-[5px] p-[3px] ring-1 ring-white/75");
-    case "border":
-      return box("rounded-[4px] ring-2 ring-white");
-    case "retro":
-      return box("rounded-[3px] ring-1 ring-black", {
-        boxShadow: "3px 3px 0 rgba(0,0,0,0.9)",
-      });
-    case "card":
-      return box("rounded-[6px] bg-white p-[4px]");
-    case "stack":
-      return box("rounded-[3px]", {
-        boxShadow:
-          "-4px 4px 0 rgba(255,255,255,0.3), -8px 8px 0 rgba(255,255,255,0.14)",
-      });
-    case "stack-2":
-      return box("rounded-[3px]", {
-        boxShadow:
-          "0 -5px 0 -2px rgba(255,255,255,0.3), 0 -10px 0 -4px rgba(255,255,255,0.14)",
-      });
-    default:
-      return box("rounded-[3px] shadow-[0_3px_8px_rgba(0,0,0,0.5)]");
-  }
 }
 
 function StyleGrid() {
   const mockupStyle = useEditorStore((s) => s.mockupStyle);
   const setMockupStyle = useEditorStore((s) => s.setMockupStyle);
+
   return (
     <Section label="Style">
-      <div className="grid grid-cols-3 gap-1">
-        {MOCKUP_STYLES.map((s) => (
-          <ChoiceTile
-            key={s.id}
-            active={mockupStyle === s.id}
-            label={s.label}
-            onClick={() => setMockupStyle(s.id)}
-          >
-            <StylePreview id={s.id} />
-          </ChoiceTile>
-        ))}
+      <div className="grid grid-cols-3 gap-1.5">
+        {MOCKUP_STYLES.map((s) => {
+          const active = mockupStyle === s.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setMockupStyle(s.id)}
+              title={s.label}
+              className="group flex flex-col gap-1 text-left"
+            >
+              <div
+                className={cn(
+                  "overflow-hidden rounded-[var(--radius-md)] border bg-[var(--color-inset)] transition-colors",
+                  active
+                    ? "border-[var(--color-fg)]"
+                    : "border-transparent group-hover:border-[var(--color-border-strong)]",
+                )}
+                style={{ aspectRatio: "4 / 3" }}
+              >
+                <img
+                  src={`/styles/${s.id}.png`}
+                  alt=""
+                  draggable={false}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <span
+                className={cn(
+                  "truncate text-center text-[10px] leading-tight",
+                  active
+                    ? "text-[var(--color-fg)]"
+                    : "text-[var(--color-muted)] group-hover:text-[var(--color-fg)]",
+                )}
+              >
+                {s.label}
+              </span>
+            </button>
+          );
+        })}
       </div>
+
+      <StyleOptions />
     </Section>
   );
 }
@@ -756,6 +909,156 @@ function FrameRoundness() {
 
 // ---------- Panel ----------
 
+/** Circular download-into-tray glyph used by the media drop indicator. */
+function MediaDropIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      className={className}
+      aria-hidden
+    >
+      <path
+        fill="currentColor"
+        fillRule="evenodd"
+        d="M22.141 7.756q.858 1.99.859 4.25 0 2.248-.859 4.237a11.1 11.1 0 0 1-2.386 3.508 11.4 11.4 0 0 1-3.516 2.384q-1.99.864-4.239.865-2.25 0-4.24-.865a11.4 11.4 0 0 1-3.516-2.378 11 11 0 0 1-2.386-3.5A10.6 10.6 0 0 1 1 12.02a10.6 10.6 0 0 1 .858-4.25 11.2 11.2 0 0 1 2.386-3.515 11.3 11.3 0 0 1 3.516-2.39A10.5 10.5 0 0 1 12 .999q2.249 0 4.239.866a11.4 11.4 0 0 1 3.516 2.383 11.1 11.1 0 0 1 2.386 3.508M12.736 6.68q-.369-.368-.75-.368-.368 0-.736.368l-3.64 3.61q-.245.245-.245.654a.886.886 0 0 0 .913.913.97.97 0 0 0 .668-.273l1.159-1.171 1.049-1.308-.109 2.506v5.163q0 .409.266.674a.91.91 0 0 0 .675.266.91.91 0 0 0 .675-.266.91.91 0 0 0 .265-.674v-5.163l-.095-2.52 1.05 1.322 1.145 1.171a.9.9 0 0 0 .667.273.92.92 0 0 0 .662-.259.88.88 0 0 0 .265-.654.89.89 0 0 0-.259-.654z"
+      />
+    </svg>
+  );
+}
+
+function MediaDropZone({
+  screenshot,
+  onImport,
+}: {
+  screenshot: CaptureResult | null;
+  onImport: (shot: CaptureResult) => void;
+}) {
+  const [dragging, setDragging] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const dragDepth = useRef(0);
+
+  async function fromFile(file: File) {
+    if (!file.type.startsWith("image/")) {
+      notify.error("Only image files are supported");
+      return;
+    }
+    setBusy(true);
+    try {
+      onImport(await captureResultFromBlob(file));
+    } catch (e) {
+      notify.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function pickFile() {
+    if (busy) return;
+    try {
+      setBusy(true);
+      const shot = await importImageFromDialog();
+      if (shot) onImport(shot);
+    } catch (e) {
+      notify.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function onDragEnter(e: React.DragEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepth.current += 1;
+    setDragging(true);
+  }
+
+  function onDragLeave(e: React.DragEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDragging(false);
+  }
+
+  function onDragOver(e: React.DragEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  async function onDrop(e: React.DragEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepth.current = 0;
+    setDragging(false);
+    const file = Array.from(e.dataTransfer.files).find((f) =>
+      f.type.startsWith("image/"),
+    );
+    if (file) await fromFile(file);
+  }
+
+  const previewSrc = screenshot ? dataUrlFromCapture(screenshot.data) : null;
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={pickFile}
+        onDragEnter={onDragEnter}
+        onDragLeave={onDragLeave}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
+        className={cn(
+          "group relative flex w-full items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-inset)] transition-colors",
+          "min-h-[52px] px-3 py-2",
+          dragging && "border-[var(--color-accent)] bg-[var(--color-accent-soft)]",
+          busy && "opacity-60",
+        )}
+      >
+        {/* Current media preview */}
+        {previewSrc && screenshot && (
+          <div className="pointer-events-none relative z-0 flex max-h-[84px] w-full items-center justify-center">
+            <div
+              className="overflow-hidden rounded-[var(--radius-sm)] shadow-[0_4px_16px_-6px_rgba(0,0,0,0.7)]"
+              style={{
+                aspectRatio: `${screenshot.width} / ${screenshot.height}`,
+                maxWidth: "100%",
+                maxHeight: 74,
+              }}
+            >
+              <img
+                src={previewSrc}
+                alt=""
+                draggable={false}
+                className="h-full w-full object-cover"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Drop indicator — centered when empty, overlays preview on hover */}
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-0 z-10 flex items-center justify-center transition-opacity",
+            previewSrc
+              ? "bg-[oklch(0_0_0/0.45)] opacity-0 group-hover:opacity-100"
+              : "opacity-100",
+            dragging && "opacity-100",
+          )}
+        >
+          <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-accent)] text-[var(--color-accent-ink)] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.55)]">
+            <MediaDropIcon className="h-5 w-5" />
+          </div>
+        </div>
+      </button>
+
+      <span className="text-center text-[11px] text-[var(--color-muted)]">
+        Drop media or click to choose
+      </span>
+    </div>
+  );
+}
+
 interface SidePanelProps {
   onImportImage: (shot: CaptureResult) => void;
 }
@@ -770,17 +1073,8 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
     ? Math.max(80, Math.floor(Math.min(screenshot.width, screenshot.height) / 3))
     : 200;
 
-  async function importImage() {
-    try {
-      const shot = await importImageFromDialog();
-      if (shot) onImportImage(shot);
-    } catch (e) {
-      notify.error(e instanceof Error ? e.message : String(e));
-    }
-  }
-
   return (
-    <aside className="surface flex w-64 shrink-0 flex-col overflow-hidden">
+    <aside className="panel flex h-full w-64 shrink-0 flex-col overflow-hidden">
       <div className="border-b border-[var(--color-border)] p-2">
         <ToggleGroup
           grow
@@ -799,28 +1093,10 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
             <SurpriseMeButton />
 
             <Section label="Media">
-              <button
-                type="button"
-                onClick={importImage}
-                className="surface-2 group flex w-full items-center gap-2.5 p-2 text-left transition-colors hover:border-[var(--color-border-strong)]"
-              >
-                <div className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-                  <PhIcon icon={ImageSquare} size={15} />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[12px] font-medium text-[var(--color-fg)]">
-                    Import image
-                  </div>
-                  <div className="text-[10px] text-[var(--color-muted)]">
-                    Browse, drop, or paste (Ctrl+V)
-                  </div>
-                </div>
-              </button>
-              {screenshot && (
-                <div className="text-right font-mono text-[10px] text-[var(--color-faint)]">
-                  {screenshot.width} × {screenshot.height}px
-                </div>
-              )}
+              <MediaDropZone
+                screenshot={screenshot}
+                onImport={onImportImage}
+              />
             </Section>
 
             <StyleGrid />

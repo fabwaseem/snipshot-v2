@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { save } from "@tauri-apps/plugin-dialog";
 import { readFile } from "@tauri-apps/plugin-fs";
 import { FramePreview } from "@/components/preview/FramePreview";
 import { ExportToolbar } from "@/components/ExportToolbar";
+import { EditorTopBar } from "@/components/EditorTopBar";
 import { SidePanel } from "@/components/SidePanel";
-// import { AnnotationToolbar } from "@/components/AnnotationToolbar";
 import { api } from "@/lib/api";
 import { frameToBase64 } from "@/lib/export";
 import { captureResultFromBlob } from "@/lib/import-image";
@@ -13,6 +13,7 @@ import { notify } from "@/lib/toast";
 import { useAppStore } from "@/stores/app";
 import { useEditorStore } from "@/stores/editor";
 import type { CaptureResult, EditorTool } from "@/types";
+import { cn } from "@/lib/utils";
 
 const TOOL_KEYS: Record<string, EditorTool> = {
   v: "select",
@@ -35,8 +36,10 @@ function isTyping(target: EventTarget | null) {
 export function EditorView() {
   const screenshot = useAppStore((s) => s.screenshot);
   const setScreenshot = useAppStore((s) => s.setScreenshot);
+  const setView = useAppStore((s) => s.setView);
   const config = useAppStore((s) => s.config);
   const frameRef = useRef<HTMLDivElement | null>(null);
+  const [previewMode, setPreviewMode] = useState(false);
 
   const handleImport = useCallback(
     (shot: CaptureResult) => {
@@ -46,6 +49,12 @@ export function EditorView() {
     },
     [setScreenshot],
   );
+
+  const handleStartOver = useCallback(() => {
+    useEditorStore.getState().resetEditor();
+    setScreenshot(null);
+    setView("home");
+  }, [setScreenshot, setView]);
 
   // Paste an image from the clipboard to replace the current shot.
   useEffect(() => {
@@ -173,6 +182,10 @@ export function EditorView() {
       if (e.key === "Delete" || e.key === "Backspace") {
         editor.removeSelected();
       } else if (e.key === "Escape") {
+        if (previewMode) {
+          setPreviewMode(false);
+          return;
+        }
         editor.setSelectedId(null);
         editor.setActiveTool("select");
       } else if (TOOL_KEYS[key]) {
@@ -181,20 +194,39 @@ export function EditorView() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [config]);
+  }, [config, previewMode]);
 
   if (!screenshot) return null;
 
   return (
-    <div className="flex h-full flex-col gap-1.5 p-2 pt-1.5">
-      {/* <AnnotationToolbar /> */}
-      <div className="flex min-h-0 flex-1 gap-1.5">
-        <SidePanel onImportImage={handleImport} />
-        <div className="surface min-h-0 flex-1 overflow-hidden p-1.5">
-          <FramePreview screenshot={screenshot} frameRef={frameRef} />
+    <div className="flex h-full min-h-0 flex-col bg-[var(--color-bg)]">
+      <div className="flex min-h-0 flex-1 items-stretch gap-2 p-2 pt-1">
+        {!previewMode && <SidePanel onImportImage={handleImport} />}
+        <div className="relative min-h-0 min-w-0 flex-1">
+          <div
+            className={cn(
+              "absolute inset-0 overflow-hidden",
+              !previewMode && "pb-14 pt-12",
+            )}
+          >
+            <FramePreview screenshot={screenshot} frameRef={frameRef} />
+          </div>
+
+          <EditorTopBar
+            previewMode={previewMode}
+            onPreviewModeChange={setPreviewMode}
+            onStartOver={handleStartOver}
+          />
+
+          {!previewMode && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center">
+              <div className="pointer-events-auto w-full">
+                <ExportToolbar frameRef={frameRef} />
+              </div>
+            </div>
+          )}
         </div>
       </div>
-      <ExportToolbar frameRef={frameRef} />
     </div>
   );
 }

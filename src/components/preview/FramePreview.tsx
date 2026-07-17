@@ -29,6 +29,7 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
   const outputRatio = useEditorStore((s) => s.outputRatio);
   const customDimensions = useEditorStore((s) => s.customDimensions);
   const mockupStyle = useEditorStore((s) => s.mockupStyle);
+  const styleTuning = useEditorStore((s) => s.styleTuning);
   const shadowMode = useEditorStore((s) => s.shadowMode);
   const shadowOpacity = useEditorStore((s) => s.shadowOpacity);
   const lightPos = useEditorStore((s) => s.lightPos);
@@ -82,10 +83,10 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
     return () => ro.disconnect();
   }, []);
 
+  // Fit the frame to the panel — scale up or down so small shots fill the view.
   const scale = Math.min(
-    (viewport.w - 56) / totalWidth,
-    (viewport.h - 56) / totalHeight,
-    1,
+    (viewport.w - 48) / totalWidth,
+    (viewport.h - 48) / totalHeight,
   );
 
   const shadow = shadowCss(shadowMode, shadowSize, shadowOpacity, lightPos);
@@ -158,6 +159,7 @@ export function FramePreview({ screenshot, frameRef }: FramePreviewProps) {
               height={drawH}
               radius={cornerRadius}
               shadow={shadow}
+              tuning={styleTuning[mockupStyle]}
             />
           )}
 

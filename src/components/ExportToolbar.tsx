@@ -3,7 +3,6 @@ import {
   Copy,
   DownloadSimple,
   FloppyDisk,
-  ArrowLeft,
   FolderOpen,
   Check,
 } from "@phosphor-icons/react";
@@ -11,7 +10,6 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup } from "@/components/ui/segmented";
-import { Divider } from "@/components/ui/section";
 import { api } from "@/lib/api";
 import { frameToBase64 } from "@/lib/export";
 import { notify } from "@/lib/toast";
@@ -27,8 +25,6 @@ interface ExportToolbarProps {
 
 export function ExportToolbar({ frameRef }: ExportToolbarProps) {
   const screenshot = useAppStore((s) => s.screenshot);
-  const setScreenshot = useAppStore((s) => s.setScreenshot);
-  const setView = useAppStore((s) => s.setView);
   const config = useAppStore((s) => s.config);
   const padding = useEditorStore((s) => s.padding);
   const outputRatio = useEditorStore((s) => s.outputRatio);
@@ -62,21 +58,7 @@ export function ExportToolbar({ frameRef }: ExportToolbarProps) {
   }
 
   return (
-    <div className="surface flex flex-wrap items-center gap-1.5 px-2 py-1">
-      <Button
-        variant="ghost"
-        size="sm"
-        icon={ArrowLeft}
-        onClick={() => {
-          setScreenshot(null);
-          setView("home");
-        }}
-      >
-        New
-      </Button>
-
-      <Divider className="mx-0.5 h-5 w-px self-center" />
-
+    <div className="panel flex flex-wrap items-center gap-1.5 px-2 py-1.5">
       {dims && (
         <span className="font-mono text-[10px] tabular-nums text-faint">
           {dims.totalWidth * scale} × {dims.totalHeight * scale}

@@ -1,4 +1,16 @@
 import { create } from "zustand";
+import {
+  captureSnapshot,
+  HistoryStack,
+  snapshotToState,
+  type EditorSnapshot,
+  type HistoryPushOptions,
+} from "@/lib/history";
+import {
+  cloneStyleDefaults,
+  STYLE_DEFAULTS,
+  type StyleTuning,
+} from "@/lib/mockup-style";
 import type {
   Annotation,
   CustomDimensions,
@@ -19,6 +31,7 @@ interface EditorState {
   outputRatio: OutputRatio;
   customDimensions: CustomDimensions | null;
   mockupStyle: MockupStyle;
+  styleTuning: Record<MockupStyle, StyleTuning>;
   shadowMode: ShadowMode;
   shadowOpacity: number;
   lightPos: LightPosition;
@@ -34,13 +47,16 @@ interface EditorState {
   strokeWidth: number;
   fontSize: number;
   fontStyle: "normal" | "bold" | "italic" | "bold italic";
-  history: Annotation[][];
-  future: Annotation[][];
+  /** Reactive flags for the top bar. */
+  canUndo: boolean;
+  canRedo: boolean;
   setPadding: (n: number) => void;
   setCornerRadius: (n: number) => void;
   setFrameRoundness: (n: number) => void;
   setShadowSize: (n: number) => void;
   setMockupStyle: (s: MockupStyle) => void;
+  updateStyleTuning: (patch: Partial<StyleTuning>) => void;
+  resetStyleTuning: () => void;
   setShadowMode: (m: ShadowMode) => void;
   setShadowOpacity: (n: number) => void;
   setLightPos: (p: LightPosition) => void;
@@ -62,6 +78,8 @@ interface EditorState {
   updateAnnotation: (id: string, patch: Partial<Annotation>) => void;
   removeSelected: () => void;
   clearAnnotations: () => void;
+  /** Apply many document fields as a single undoable step (Surprise Me). */
+  applyDocument: (patch: Partial<EditorSnapshot>) => void;
   undo: () => void;
   redo: () => void;
   resetEditor: () => void;
@@ -85,6 +103,7 @@ const FRAME_DEFAULTS = {
   outputRatio: "auto" as OutputRatio,
   customDimensions: null as CustomDimensions | null,
   mockupStyle: "default" as MockupStyle,
+  styleTuning: cloneStyleDefaults(),
   shadowMode: "spread" as ShadowMode,
   shadowOpacity: 55,
   lightPos: { x: 0.35, y: -0.45 } as LightPosition,
@@ -95,109 +114,204 @@ const FRAME_DEFAULTS = {
   scene: "none" as SceneType,
 };
 
-function pushHistory(annotations: Annotation[], history: Annotation[][]) {
-  return [...history.slice(-40), annotations.map((a) => ({ ...a }))];
+const stack = new HistoryStack(80);
+
+function syncFlags() {
+  return {
+    canUndo: stack.canUndo,
+    canRedo: stack.canRedo,
+  };
 }
 
-export const useEditorStore = create<EditorState>()((set, get) => ({
-  ...FRAME_DEFAULTS,
-  ...TOOL_DEFAULTS,
-  annotations: [],
-  selectedId: null,
-  history: [],
-  future: [],
-  setPadding: (padding) => set({ padding }),
-  setCornerRadius: (cornerRadius) => set({ cornerRadius }),
-  setFrameRoundness: (frameRoundness) => set({ frameRoundness }),
-  setShadowSize: (shadowSize) => set({ shadowSize }),
-  setMockupStyle: (mockupStyle) => set({ mockupStyle }),
-  setShadowMode: (shadowMode) => set({ shadowMode }),
-  setShadowOpacity: (shadowOpacity) => set({ shadowOpacity }),
-  setLightPos: (lightPos) => set({ lightPos }),
-  setHideMockup: (hideMockup) => set({ hideMockup }),
-  setNoiseOpacity: (noiseOpacity) => set({ noiseOpacity }),
-  setWatermarkEnabled: (watermarkEnabled) => set({ watermarkEnabled }),
-  setWatermarkText: (watermarkText) => set({ watermarkText }),
-  setScene: (scene) => set({ scene }),
-  setBackgroundColor: (backgroundColor) => set({ backgroundColor }),
-  setOutputRatio: (outputRatio) =>
-    set({ outputRatio, customDimensions: null }),
-  setCustomDimensions: (customDimensions) => set({ customDimensions }),
-  setActiveTool: (activeTool) => set({ activeTool }),
-  setStrokeColor: (strokeColor) => set({ strokeColor }),
-  setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
-  setFontSize: (fontSize) => set({ fontSize }),
-  setFontStyle: (fontStyle) => set({ fontStyle }),
-  setSelectedId: (selectedId) => set({ selectedId }),
-  addAnnotation: (a) => {
-    const { annotations, history } = get();
-    const next = [...annotations, a];
-    set({
-      annotations: next,
-      history: pushHistory(annotations, history),
-      future: [],
-      selectedId: a.id,
-      activeTool: "select",
-    });
-  },
-  updateAnnotation: (id, patch) => {
-    const { annotations, history } = get();
-    set({
-      history: pushHistory(annotations, history),
-      future: [],
-      annotations: annotations.map((a) =>
-        a.id === id ? { ...a, ...patch } : a,
-      ),
-    });
-  },
-  removeSelected: () => {
-    const { selectedId, annotations, history } = get();
-    if (!selectedId) return;
-    set({
-      history: pushHistory(annotations, history),
-      future: [],
-      annotations: annotations.filter((a) => a.id !== selectedId),
-      selectedId: null,
-    });
-  },
-  clearAnnotations: () => {
-    const { annotations, history } = get();
-    set({
-      history: pushHistory(annotations, history),
-      future: [],
-      annotations: [],
-      selectedId: null,
-    });
-  },
-  undo: () => {
-    const { history, annotations, future } = get();
-    if (!history.length) return;
-    const prev = history[history.length - 1];
-    set({
-      history: history.slice(0, -1),
-      future: [annotations, ...future],
-      annotations: prev,
-      selectedId: null,
-    });
-  },
-  redo: () => {
-    const { future, annotations, history } = get();
-    if (!future.length) return;
-    const [next, ...rest] = future;
-    set({
-      future: rest,
-      history: pushHistory(annotations, history),
-      annotations: next,
-      selectedId: null,
-    });
-  },
-  resetEditor: () =>
-    set({
-      ...FRAME_DEFAULTS,
-      ...TOOL_DEFAULTS,
-      annotations: [],
-      selectedId: null,
-      history: [],
-      future: [],
-    }),
-}));
+export const useEditorStore = create<EditorState>()((set, get) => {
+  /** Record current doc, then apply a partial update. */
+  function commit(
+    patch: Partial<EditorState>,
+    opts: HistoryPushOptions = {},
+  ) {
+    const state = get();
+    stack.push(captureSnapshot(state), opts);
+    set({ ...patch, ...syncFlags() });
+  }
+
+  return {
+    ...FRAME_DEFAULTS,
+    ...TOOL_DEFAULTS,
+    annotations: [],
+    selectedId: null,
+    canUndo: false,
+    canRedo: false,
+
+    setPadding: (padding) => {
+      if (get().padding === padding) return;
+      commit({ padding }, { coalesceKey: "padding" });
+    },
+    setCornerRadius: (cornerRadius) => {
+      if (get().cornerRadius === cornerRadius) return;
+      commit({ cornerRadius }, { coalesceKey: "cornerRadius" });
+    },
+    setFrameRoundness: (frameRoundness) => {
+      if (get().frameRoundness === frameRoundness) return;
+      commit({ frameRoundness }, { coalesceKey: "frameRoundness" });
+    },
+    setShadowSize: (shadowSize) => {
+      if (get().shadowSize === shadowSize) return;
+      commit({ shadowSize }, { coalesceKey: "shadowSize" });
+    },
+    setMockupStyle: (mockupStyle) => {
+      if (get().mockupStyle === mockupStyle) return;
+      commit({ mockupStyle });
+    },
+    updateStyleTuning: (patch) => {
+      const { mockupStyle, styleTuning } = get();
+      const cur = styleTuning[mockupStyle];
+      const next = { ...cur, ...patch };
+      const unchanged = (Object.keys(patch) as (keyof StyleTuning)[]).every(
+        (k) => cur[k] === next[k],
+      );
+      if (unchanged) return;
+      const keys = Object.keys(patch).join(",");
+      commit(
+        {
+          styleTuning: {
+            ...styleTuning,
+            [mockupStyle]: next,
+          },
+        },
+        { coalesceKey: `tuning:${mockupStyle}:${keys}` },
+      );
+    },
+    resetStyleTuning: () => {
+      const { mockupStyle, styleTuning } = get();
+      commit({
+        styleTuning: {
+          ...styleTuning,
+          [mockupStyle]: { ...STYLE_DEFAULTS[mockupStyle] },
+        },
+      });
+    },
+    setShadowMode: (shadowMode) => {
+      if (get().shadowMode === shadowMode) return;
+      commit({ shadowMode });
+    },
+    setShadowOpacity: (shadowOpacity) => {
+      if (get().shadowOpacity === shadowOpacity) return;
+      commit({ shadowOpacity }, { coalesceKey: "shadowOpacity" });
+    },
+    setLightPos: (lightPos) => {
+      const cur = get().lightPos;
+      if (cur.x === lightPos.x && cur.y === lightPos.y) return;
+      commit({ lightPos }, { coalesceKey: "lightPos" });
+    },
+    setHideMockup: (hideMockup) => {
+      if (get().hideMockup === hideMockup) return;
+      commit({ hideMockup });
+    },
+    setNoiseOpacity: (noiseOpacity) => {
+      if (get().noiseOpacity === noiseOpacity) return;
+      commit({ noiseOpacity }, { coalesceKey: "noiseOpacity" });
+    },
+    setWatermarkEnabled: (watermarkEnabled) => {
+      if (get().watermarkEnabled === watermarkEnabled) return;
+      commit({ watermarkEnabled });
+    },
+    setWatermarkText: (watermarkText) => {
+      if (get().watermarkText === watermarkText) return;
+      commit({ watermarkText }, { coalesceKey: "watermarkText" });
+    },
+    setScene: (scene) => {
+      if (get().scene === scene) return;
+      commit({ scene });
+    },
+    setBackgroundColor: (backgroundColor) => {
+      if (get().backgroundColor === backgroundColor) return;
+      commit({ backgroundColor });
+    },
+    setOutputRatio: (outputRatio) => {
+      if (
+        get().outputRatio === outputRatio &&
+        get().customDimensions === null
+      ) {
+        return;
+      }
+      commit({ outputRatio, customDimensions: null });
+    },
+    setCustomDimensions: (customDimensions) => {
+      commit({ customDimensions });
+    },
+
+    // Tool prefs — not undoable document state.
+    setActiveTool: (activeTool) => set({ activeTool }),
+    setStrokeColor: (strokeColor) => set({ strokeColor }),
+    setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
+    setFontSize: (fontSize) => set({ fontSize }),
+    setFontStyle: (fontStyle) => set({ fontStyle }),
+    setSelectedId: (selectedId) => set({ selectedId }),
+
+    addAnnotation: (a) => {
+      const { annotations } = get();
+      commit(
+        {
+          annotations: [...annotations, a],
+          selectedId: a.id,
+          activeTool: "select",
+        },
+      );
+    },
+    updateAnnotation: (id, patch) => {
+      const { annotations } = get();
+      const target = annotations.find((a) => a.id === id);
+      if (!target) return;
+      commit(
+        {
+          annotations: annotations.map((a) =>
+            a.id === id ? { ...a, ...patch } : a,
+          ),
+        },
+        { coalesceKey: `ann:${id}` },
+      );
+    },
+    removeSelected: () => {
+      const { selectedId, annotations } = get();
+      if (!selectedId) return;
+      commit({
+        annotations: annotations.filter((a) => a.id !== selectedId),
+        selectedId: null,
+      });
+    },
+    clearAnnotations: () => {
+      if (!get().annotations.length) return;
+      commit({ annotations: [], selectedId: null });
+    },
+
+    applyDocument: (patch) => {
+      stack.breakCoalesce();
+      commit(patch as Partial<EditorState>);
+    },
+
+    undo: () => {
+      const state = get();
+      const prev = stack.undo(captureSnapshot(state));
+      if (!prev) return;
+      set({ ...snapshotToState(prev), ...syncFlags() });
+    },
+    redo: () => {
+      const state = get();
+      const next = stack.redo(captureSnapshot(state));
+      if (!next) return;
+      set({ ...snapshotToState(next), ...syncFlags() });
+    },
+
+    resetEditor: () => {
+      stack.clear();
+      set({
+        ...FRAME_DEFAULTS,
+        styleTuning: cloneStyleDefaults(),
+        ...TOOL_DEFAULTS,
+        annotations: [],
+        selectedId: null,
+        ...syncFlags(),
+      });
+    },
+  };
+});

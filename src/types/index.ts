@@ -98,17 +98,11 @@ export interface CustomDimensions {
 
 export type MockupStyle =
   | "default"
-  | "glass-light"
-  | "glass-dark"
-  | "liquid-glass"
-  | "inset-light"
-  | "inset-dark"
-  | "outline"
+  | "glass"
+  | "inset"
   | "border"
   | "retro"
-  | "card"
-  | "stack"
-  | "stack-2";
+  | "stack";
 
 export type ShadowMode = "none" | "spread" | "hug" | "adaptive";
 

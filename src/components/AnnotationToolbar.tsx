@@ -62,8 +62,8 @@ export function AnnotationToolbar() {
   const clearAnnotations = useEditorStore((s) => s.clearAnnotations);
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
-  const canUndo = useEditorStore((s) => s.history.length > 0);
-  const canRedo = useEditorStore((s) => s.future.length > 0);
+  const canUndo = useEditorStore((s) => s.canUndo);
+  const canRedo = useEditorStore((s) => s.canRedo);
 
   const selected = selectedId
     ? annotations.find((a) => a.id === selectedId)

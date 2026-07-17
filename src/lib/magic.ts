@@ -35,17 +35,11 @@ export interface SurpriseLook {
 
 const MOCKUP_STYLES: MockupStyle[] = [
   "default",
-  "glass-light",
-  "glass-dark",
-  "liquid-glass",
-  "inset-light",
-  "inset-dark",
-  "outline",
+  "glass",
+  "inset",
   "border",
   "retro",
-  "card",
   "stack",
-  "stack-2",
 ];
 
 const SHADOW_MODES: ShadowMode[] = ["none", "spread", "hug", "adaptive"];
@@ -255,28 +249,10 @@ function pickMood(rng: () => number, avgL: number): Mood {
 
 function stylesForMood(mood: Mood, avgL: number): MockupStyle[] {
   if (mood === "dark" || avgL < 0.35) {
-    return [
-      "glass-light",
-      "liquid-glass",
-      "outline",
-      "border",
-      "card",
-      "stack",
-      "stack-2",
-      "default",
-    ];
+    return ["glass", "border", "stack", "default", "retro"];
   }
   if (mood === "pastel" || avgL > 0.65) {
-    return [
-      "default",
-      "glass-dark",
-      "inset-dark",
-      "outline",
-      "border",
-      "retro",
-      "stack",
-      "card",
-    ];
+    return ["default", "glass", "inset", "border", "retro", "stack"];
   }
   return MOCKUP_STYLES;
 }
@@ -290,9 +266,9 @@ function shadowForStyle(rng: () => number, style: MockupStyle): {
   // Retro / stacks often look better with hug or adaptive; outline/border with softer spread.
   let modes: ShadowMode[] = [...SHADOW_MODES];
   if (style === "retro") modes = ["hug", "none", "spread"];
-  if (style === "outline" || style === "border") modes = ["spread", "hug", "adaptive", "none"];
-  if (style === "stack" || style === "stack-2") modes = ["spread", "adaptive", "hug"];
-  if (style.startsWith("glass") || style === "liquid-glass") {
+  if (style === "border") modes = ["spread", "hug", "adaptive", "none"];
+  if (style === "stack") modes = ["spread", "adaptive", "hug"];
+  if (style === "glass") {
     modes = ["spread", "adaptive", "hug"];
   }
 
@@ -351,16 +327,16 @@ export function generateSurpriseLook(
 
     // Generous padding for editorial mockups; tighter for border/outline.
     const padBase =
-      style === "stack" || style === "stack-2" || style === "card"
+      style === "stack"
         ? rangeInt(rng, 64, 120)
-        : style === "outline" || style === "border"
+        : style === "border"
           ? rangeInt(rng, 40, 88)
           : rangeInt(rng, 36, 100);
 
     const corner =
       style === "retro"
         ? rangeInt(rng, 0, 8)
-        : style === "liquid-glass" || style === "card"
+        : style === "glass"
           ? rangeInt(rng, 12, 28)
           : rangeInt(rng, 0, 24);
 

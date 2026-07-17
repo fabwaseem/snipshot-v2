@@ -204,9 +204,9 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col bg-[var(--color-bg)]">
       <TitleBar onSettings={() => setSettingsOpen(true)} />
-      <div className="min-h-0 flex-1">
+      <div className="min-h-0 flex-1 overflow-hidden">
         {view === "editor" && <EditorView />}
         {view === "windows" && <WindowPicker />}
         {(view === "home" || view === "displays" || view === "overlay" || !view) && (

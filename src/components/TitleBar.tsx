@@ -21,7 +21,7 @@ export function TitleBar({ onSettings, className }: TitleBarProps) {
   return (
     <div
       className={cn(
-        "flex h-9 shrink-0 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface)] px-2",
+        "flex h-9 shrink-0 items-center justify-between bg-[var(--color-bg)] px-2.5",
         className,
       )}
       data-tauri-drag-region
