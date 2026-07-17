@@ -1,6 +1,18 @@
-import { useState } from "react";
-import { ChevronDown, ImagePlus } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  ImagePlus,
+  Sparkles,
+  Type as TypeIcon,
+  Upload,
+  Waves,
+} from "lucide-react";
 import { LiquidSlider } from "@/components/ui/slider";
+import { FramePicker } from "@/components/FramePicker";
 import { useEditorStore } from "@/stores/editor";
 import { useAppStore } from "@/stores/app";
 import { importImageFromDialog } from "@/lib/import-image";
@@ -13,50 +25,18 @@ import {
   SOLID_COLORS,
   type BackgroundType,
 } from "@/lib/background";
-import { cn } from "@/lib/utils";
-import type { CaptureResult } from "@/types";
-
-// ---------- Size presets ----------
-
-interface SizePreset {
-  name: string;
-  width: number;
-  height: number;
-  ratio: string;
-  category: string;
-}
-
-const SIZE_PRESETS: SizePreset[] = [
-  { name: "Post", width: 1080, height: 1080, ratio: "1:1", category: "instagram" },
-  { name: "Portrait", width: 1080, height: 1350, ratio: "4:5", category: "instagram" },
-  { name: "Story", width: 1080, height: 1920, ratio: "9:16", category: "instagram" },
-  { name: "Reel", width: 1080, height: 1920, ratio: "9:16", category: "instagram" },
-  { name: "Post", width: 1200, height: 675, ratio: "16:9", category: "twitter" },
-  { name: "Card", width: 1200, height: 628, ratio: "1.91:1", category: "twitter" },
-  { name: "Post", width: 1200, height: 630, ratio: "1.91:1", category: "facebook" },
-  { name: "Story", width: 1080, height: 1920, ratio: "9:16", category: "facebook" },
-  { name: "Post", width: 1200, height: 627, ratio: "1.91:1", category: "linkedin" },
-  { name: "Cover", width: 1584, height: 396, ratio: "4:1", category: "linkedin" },
-  { name: "Thumbnail", width: 1280, height: 720, ratio: "16:9", category: "youtube" },
-  { name: "Channel art", width: 2560, height: 1440, ratio: "16:9", category: "youtube" },
-  { name: "Video", width: 1080, height: 1920, ratio: "9:16", category: "tiktok" },
-  { name: "16:9", width: 1920, height: 1080, ratio: "16:9", category: "standard" },
-  { name: "4:3", width: 1920, height: 1440, ratio: "4:3", category: "standard" },
-  { name: "3:2", width: 1920, height: 1280, ratio: "3:2", category: "standard" },
-  { name: "1:1", width: 1920, height: 1920, ratio: "1:1", category: "standard" },
-  { name: "9:16", width: 1080, height: 1920, ratio: "9:16", category: "standard" },
-  { name: "3:4", width: 1440, height: 1920, ratio: "3:4", category: "standard" },
-];
-
-const SIZE_CATEGORIES = [
-  { id: "standard", label: "Std" },
-  { id: "instagram", label: "IG" },
-  { id: "twitter", label: "X" },
-  { id: "facebook", label: "FB" },
-  { id: "linkedin", label: "LI" },
-  { id: "youtube", label: "YT" },
-  { id: "tiktok", label: "TT" },
-];
+import {
+  buildMagicBackgrounds,
+  buildMagicPresets,
+  useMagicPalette,
+} from "@/lib/magic";
+import { calculateOutputDimensions, cn, dataUrlFromCapture } from "@/lib/utils";
+import type {
+  CaptureResult,
+  MockupStyle,
+  SceneType,
+  ShadowMode,
+} from "@/types";
 
 // ---------- Small building blocks ----------
 
@@ -152,6 +132,180 @@ function SwatchGrid({
   );
 }
 
+// ---------- Magic preset panel ----------
+
+function MagicPresetPanel() {
+  const screenshot = useAppStore((s) => s.screenshot);
+  const palette = useMagicPalette(screenshot);
+  const presets = useMemo(() => buildMagicPresets(palette), [palette]);
+  const [idx, setIdx] = useState(-1);
+
+  const setBackgroundColor = useEditorStore((s) => s.setBackgroundColor);
+  const setPadding = useEditorStore((s) => s.setPadding);
+  const setCornerRadius = useEditorStore((s) => s.setCornerRadius);
+  const setMockupStyle = useEditorStore((s) => s.setMockupStyle);
+  const setShadowMode = useEditorStore((s) => s.setShadowMode);
+  const setShadowOpacity = useEditorStore((s) => s.setShadowOpacity);
+
+  function apply(i: number) {
+    const p = presets[i];
+    if (!p) return;
+    setIdx(i);
+    setBackgroundColor(p.background);
+    setPadding(p.padding);
+    setCornerRadius(p.cornerRadius);
+    setMockupStyle(p.mockupStyle);
+    setShadowMode(p.shadowMode);
+    setShadowOpacity(p.shadowOpacity);
+  }
+
+  const current = idx >= 0 ? presets[idx] : null;
+  const disabled = presets.length === 0;
+
+  return (
+    <div className="glass-inset p-3">
+      <div className="flex items-center gap-2.5">
+        <div
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10"
+          style={current ? { background: current.background } : undefined}
+        >
+          {!current && <Sparkles className="h-4 w-4 text-[#f94a73]" />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-xs font-semibold text-[var(--color-fg)]">
+            {current ? current.name : "Magic Preset"}
+          </div>
+          <div className="text-[10px] text-[var(--color-muted)]">
+            {disabled ? "Analyzing colors…" : "Styles from your screenshot"}
+          </div>
+        </div>
+        <div className="flex gap-1">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => apply(idx <= 0 ? presets.length - 1 : idx - 1)}
+            className="glass-chip flex h-7 w-7 items-center justify-center rounded-lg text-[var(--color-muted)] transition hover:text-[var(--color-fg)] disabled:opacity-40"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => apply((idx + 1) % presets.length)}
+            className="glass-chip flex h-7 w-7 items-center justify-center rounded-lg text-[var(--color-muted)] transition hover:text-[var(--color-fg)] disabled:opacity-40"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/8">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-[#f94a73] via-[#fb7a53] to-[#c893e1] transition-all duration-300"
+          style={{
+            width: presets.length ? `${((idx + 1) / presets.length) * 100}%` : 0,
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+// ---------- Mockup style grid ----------
+
+const MOCKUP_STYLES: { id: MockupStyle; label: string }[] = [
+  { id: "default", label: "Default" },
+  { id: "glass-light", label: "Glass Light" },
+  { id: "glass-dark", label: "Glass Dark" },
+  { id: "liquid-glass", label: "Liquid Glass" },
+  { id: "inset-light", label: "Inset Light" },
+  { id: "inset-dark", label: "Inset Dark" },
+  { id: "outline", label: "Outline" },
+  { id: "border", label: "Border" },
+  { id: "retro", label: "Retro" },
+  { id: "card", label: "Card" },
+  { id: "stack", label: "Stack" },
+  { id: "stack-2", label: "Stack 2" },
+];
+
+function StylePreview({ id }: { id: MockupStyle }) {
+  const screen = (
+    <div className="h-full w-full rounded-[3px] bg-gradient-to-br from-slate-200 to-slate-400" />
+  );
+  const box = (wrapClass: string, wrapStyle?: React.CSSProperties, innerStyle?: React.CSSProperties) => (
+    <div className={cn("absolute inset-[24%]", wrapClass)} style={wrapStyle}>
+      <div className="h-full w-full" style={innerStyle}>
+        {screen}
+      </div>
+    </div>
+  );
+  switch (id) {
+    case "glass-light":
+      return box("rounded-[5px] bg-white/35 p-[3px] ring-1 ring-white/50");
+    case "glass-dark":
+      return box("rounded-[5px] bg-black/45 p-[3px] ring-1 ring-white/20");
+    case "liquid-glass":
+      return box("rounded-[8px] bg-gradient-to-b from-white/40 to-white/10 p-[4px] ring-1 ring-white/60");
+    case "inset-light":
+      return box("rounded-[5px] bg-[#f5f5f7] p-[3px]");
+    case "inset-dark":
+      return box("rounded-[5px] bg-[#191a20] p-[3px] ring-1 ring-white/10");
+    case "outline":
+      return box("rounded-[5px] p-[3px] ring-1 ring-white/75");
+    case "border":
+      return box("rounded-[4px] ring-2 ring-white");
+    case "retro":
+      return box("rounded-[3px] ring-1 ring-black", {
+        boxShadow: "3px 3px 0 rgba(0,0,0,0.9)",
+      });
+    case "card":
+      return box("rounded-[6px] bg-white p-[4px]");
+    case "stack":
+      return box("rounded-[3px]", {
+        boxShadow:
+          "-4px 4px 0 rgba(255,255,255,0.3), -8px 8px 0 rgba(255,255,255,0.14)",
+      });
+    case "stack-2":
+      return box("rounded-[3px]", {
+        boxShadow:
+          "0 -5px 0 -2px rgba(255,255,255,0.3), 0 -10px 0 -4px rgba(255,255,255,0.14)",
+      });
+    default:
+      return box("rounded-[3px] shadow-[0_3px_8px_rgba(0,0,0,0.5)]");
+  }
+}
+
+function StyleGrid() {
+  const mockupStyle = useEditorStore((s) => s.mockupStyle);
+  const setMockupStyle = useEditorStore((s) => s.setMockupStyle);
+  return (
+    <div>
+      <SectionLabel>Style</SectionLabel>
+      <div className="grid grid-cols-3 gap-1.5">
+        {MOCKUP_STYLES.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => setMockupStyle(s.id)}
+            className={cn(
+              "group overflow-hidden rounded-lg border border-white/10 text-left transition",
+              mockupStyle === s.id
+                ? "ring-2 ring-[var(--color-accent)] ring-offset-1 ring-offset-[#0b0d12]"
+                : "hover:border-white/25",
+            )}
+          >
+            <div className="relative aspect-[4/3] bg-gradient-to-br from-[#232838] to-[#12151f]">
+              <StylePreview id={s.id} />
+            </div>
+            <div className="truncate px-1.5 py-1 text-center text-[9px] text-[var(--color-muted)] group-hover:text-[var(--color-fg)]/80">
+              {s.label}
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ---------- Border presets ----------
 
 function BorderPresets() {
@@ -196,6 +350,356 @@ function BorderPresets() {
   );
 }
 
+// ---------- Shadow section ----------
+
+const SHADOW_MODES: { id: ShadowMode; label: string; preview: React.CSSProperties }[] = [
+  { id: "none", label: "None", preview: {} },
+  {
+    id: "spread",
+    label: "Spread",
+    preview: { boxShadow: "0 6px 14px rgba(0,0,0,0.75)" },
+  },
+  {
+    id: "hug",
+    label: "Hug",
+    preview: { boxShadow: "0 2px 4px rgba(0,0,0,0.85)" },
+  },
+  {
+    id: "adaptive",
+    label: "Adaptive",
+    preview: { boxShadow: "-5px 6px 10px rgba(0,0,0,0.75)" },
+  },
+];
+
+function LightPad() {
+  const lightPos = useEditorStore((s) => s.lightPos);
+  const setLightPos = useEditorStore((s) => s.setLightPos);
+  const padRef = useRef<HTMLDivElement>(null);
+  const SIZE = 120;
+  const HANDLE = 22;
+
+  function move(clientX: number, clientY: number) {
+    const el = padRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = Math.min(1, Math.max(-1, ((clientX - rect.left) / rect.width) * 2 - 1));
+    const y = Math.min(1, Math.max(-1, ((clientY - rect.top) / rect.height) * 2 - 1));
+    setLightPos({ x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 });
+  }
+
+  return (
+    <div className="flex justify-center pt-1">
+      <div
+        ref={padRef}
+        className="glass-inset relative cursor-crosshair touch-none rounded-xl"
+        style={{ width: SIZE, height: SIZE }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          move(e.clientX, e.clientY);
+        }}
+        onPointerMove={(e) => {
+          if (e.buttons & 1) move(e.clientX, e.clientY);
+        }}
+      >
+        {/* Crosshair guides */}
+        <div className="pointer-events-none absolute left-1/2 top-0 h-full w-px bg-white/8" />
+        <div className="pointer-events-none absolute left-0 top-1/2 h-px w-full bg-white/8" />
+        <div
+          className="pointer-events-none absolute rounded-full border border-white/40 bg-gradient-to-b from-white/70 to-white/30 shadow-[0_2px_6px_rgba(0,0,0,0.5)]"
+          style={{
+            width: HANDLE,
+            height: HANDLE,
+            left: ((lightPos.x + 1) / 2) * (SIZE - HANDLE),
+            top: ((lightPos.y + 1) / 2) * (SIZE - HANDLE),
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function ShadowSection() {
+  const shadowMode = useEditorStore((s) => s.shadowMode);
+  const setShadowMode = useEditorStore((s) => s.setShadowMode);
+  const shadowOpacity = useEditorStore((s) => s.shadowOpacity);
+  const setShadowOpacity = useEditorStore((s) => s.setShadowOpacity);
+  const shadowSize = useEditorStore((s) => s.shadowSize);
+  const setShadowSize = useEditorStore((s) => s.setShadowSize);
+
+  return (
+    <div>
+      <SectionLabel>Shadow</SectionLabel>
+      <div className="grid grid-cols-4 gap-1.5">
+        {SHADOW_MODES.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => setShadowMode(m.id)}
+            className={cn(
+              "group overflow-hidden rounded-lg border border-white/10 transition",
+              shadowMode === m.id
+                ? "ring-2 ring-[var(--color-accent)] ring-offset-1 ring-offset-[#0b0d12]"
+                : "hover:border-white/25",
+            )}
+          >
+            <div className="relative flex aspect-square items-center justify-center bg-gradient-to-br from-[#2b3040] to-[#161a26]">
+              <div
+                className="h-[42%] w-[52%] rounded-[3px] bg-gradient-to-br from-slate-200 to-slate-400"
+                style={m.preview}
+              />
+            </div>
+            <div className="truncate px-1 py-1 text-center text-[9px] text-[var(--color-muted)] group-hover:text-[var(--color-fg)]/80">
+              {m.label}
+            </div>
+          </button>
+        ))}
+      </div>
+      {shadowMode !== "none" && (
+        <div className="mt-3 space-y-3">
+          <LiquidSlider
+            label="Opacity"
+            value={shadowOpacity}
+            min={0}
+            max={100}
+            unit="%"
+            onChange={setShadowOpacity}
+          />
+          <LiquidSlider
+            label="Size"
+            value={shadowSize}
+            min={0}
+            max={100}
+            onChange={setShadowSize}
+          />
+          {shadowMode === "adaptive" && (
+            <div>
+              <div className="mb-1 text-center text-[10px] uppercase tracking-[0.14em] text-[var(--color-muted)]">
+                Adjust light
+              </div>
+              <LightPad />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Visibility + Details ----------
+
+function VisibilitySection() {
+  const hideMockup = useEditorStore((s) => s.hideMockup);
+  const setHideMockup = useEditorStore((s) => s.setHideMockup);
+  return (
+    <div>
+      <SectionLabel>Visibility</SectionLabel>
+      <button
+        type="button"
+        onClick={() => setHideMockup(!hideMockup)}
+        className={cn(
+          "glass-chip flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-medium transition",
+          hideMockup
+            ? "text-[var(--color-accent)]"
+            : "text-[var(--color-muted)] hover:text-[var(--color-fg)]",
+        )}
+      >
+        {hideMockup ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+        {hideMockup ? "Show Mockup" : "Hide Mockup"}
+      </button>
+    </div>
+  );
+}
+
+function DetailsSection() {
+  const screenshot = useAppStore((s) => s.screenshot);
+  return (
+    <div>
+      <SectionLabel>Details</SectionLabel>
+      <div className="glass-inset space-y-1.5 p-3 text-[11px]">
+        <div className="flex items-center justify-between">
+          <span className="text-[var(--color-muted)]">Device</span>
+          <span className="text-[var(--color-fg)]/85">Screenshot</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-[var(--color-muted)]">Screen pixels</span>
+          <span className="font-mono text-[var(--color-fg)]/85">
+            {screenshot ? `${screenshot.width} × ${screenshot.height}` : "—"}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Effects & watermark (Frame tab) ----------
+
+function EffectsSection() {
+  const noiseOpacity = useEditorStore((s) => s.noiseOpacity);
+  const setNoiseOpacity = useEditorStore((s) => s.setNoiseOpacity);
+  const watermarkEnabled = useEditorStore((s) => s.watermarkEnabled);
+  const setWatermarkEnabled = useEditorStore((s) => s.setWatermarkEnabled);
+  const watermarkText = useEditorStore((s) => s.watermarkText);
+  const setWatermarkText = useEditorStore((s) => s.setWatermarkText);
+
+  const noiseOn = noiseOpacity > 0;
+
+  return (
+    <div>
+      <SectionLabel>Effects &amp; Watermark</SectionLabel>
+      <div className="grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          onClick={() => setNoiseOpacity(noiseOn ? 0 : 25)}
+          className={cn(
+            "glass-chip flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 transition",
+            noiseOn
+              ? "text-[var(--color-accent)] ring-1 ring-[var(--color-accent)]/50"
+              : "text-[var(--color-muted)] hover:text-[var(--color-fg)]",
+          )}
+        >
+          <Waves className="h-4 w-4" />
+          <span className="text-[10px] font-medium">Bg effects</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setWatermarkEnabled(!watermarkEnabled)}
+          className={cn(
+            "glass-chip flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 transition",
+            watermarkEnabled
+              ? "text-[var(--color-accent)] ring-1 ring-[var(--color-accent)]/50"
+              : "text-[var(--color-muted)] hover:text-[var(--color-fg)]",
+          )}
+        >
+          <TypeIcon className="h-4 w-4" />
+          <span className="text-[10px] font-medium">Watermark</span>
+        </button>
+      </div>
+      {noiseOn && (
+        <div className="mt-3">
+          <LiquidSlider
+            label="Noise"
+            value={noiseOpacity}
+            min={0}
+            max={60}
+            unit="%"
+            onChange={setNoiseOpacity}
+          />
+        </div>
+      )}
+      {watermarkEnabled && (
+        <input
+          type="text"
+          value={watermarkText}
+          onChange={(e) => setWatermarkText(e.target.value)}
+          placeholder="Watermark text"
+          className="glass-inset mt-3 w-full rounded-lg px-3 py-2 text-xs text-[var(--color-fg)] outline-none placeholder:text-[var(--color-muted)] focus:ring-1 focus:ring-[var(--color-accent)]/60"
+        />
+      )}
+    </div>
+  );
+}
+
+// ---------- Scene picker (Frame tab) ----------
+
+const SCENES: { id: SceneType; label: string; preview: React.ReactNode }[] = [
+  {
+    id: "none",
+    label: "None",
+    preview: (
+      <div className="flex h-full w-full items-center justify-center text-[var(--color-muted)]">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M5 5 L19 19" />
+        </svg>
+      </div>
+    ),
+  },
+  {
+    id: "shadow",
+    label: "Shadow",
+    preview: (
+      <div className="relative h-full w-full overflow-hidden bg-gradient-to-br from-[#3a4258] to-[#12151f]">
+        <div className="absolute -left-1 top-0 h-[150%] w-3 rotate-[24deg] bg-black/35" />
+        <div className="absolute left-4 top-0 h-[150%] w-2 rotate-[24deg] bg-black/25" />
+      </div>
+    ),
+  },
+  {
+    id: "shapes",
+    label: "Shapes",
+    preview: (
+      <div className="relative h-full w-full overflow-hidden bg-gradient-to-br from-[#3a4258] to-[#12151f]">
+        <div className="absolute -left-2 -top-2 h-7 w-7 rounded-full bg-white/25" />
+        <div className="absolute -bottom-3 -right-2 h-8 w-8 rounded-full bg-black/30" />
+        <div className="absolute right-3 top-1 h-3.5 w-3.5 rotate-12 rounded-[3px] bg-white/20" />
+      </div>
+    ),
+  },
+];
+
+function SceneSection() {
+  const scene = useEditorStore((s) => s.scene);
+  const setScene = useEditorStore((s) => s.setScene);
+  return (
+    <div>
+      <SectionLabel>Scene</SectionLabel>
+      <div className="grid grid-cols-3 gap-1.5">
+        {SCENES.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => setScene(s.id)}
+            className={cn(
+              "group overflow-hidden rounded-lg border border-white/10 transition",
+              scene === s.id
+                ? "ring-2 ring-[var(--color-accent)] ring-offset-1 ring-offset-[#0b0d12]"
+                : "hover:border-white/25",
+            )}
+          >
+            <div className="aspect-video">{s.preview}</div>
+            <div className="truncate px-1 py-1 text-center text-[9px] text-[var(--color-muted)] group-hover:text-[var(--color-fg)]/80">
+              {s.label}
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Magic backgrounds (Frame tab) ----------
+
+function MagicBackgrounds() {
+  const screenshot = useAppStore((s) => s.screenshot);
+  const palette = useMagicPalette(screenshot);
+  const backgrounds = useMemo(() => buildMagicBackgrounds(palette), [palette]);
+  const backgroundColor = useEditorStore((s) => s.backgroundColor);
+  const setBackgroundColor = useEditorStore((s) => s.setBackgroundColor);
+
+  return (
+    <div>
+      <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">
+        Magic
+        <Sparkles className="h-3 w-3 text-[#f94a73]" />
+      </div>
+      {backgrounds.length ? (
+        <SwatchGrid
+          items={backgrounds}
+          isSelected={(g) => backgroundColor === g}
+          onSelect={setBackgroundColor}
+          renderStyle={(g) => ({ background: g })}
+        />
+      ) : (
+        <div className="glass-inset p-3 text-center text-[10px] leading-relaxed text-[var(--color-muted)]">
+          Uses your screenshot's colors to
+          <br />
+          generate matching backgrounds
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------- Background picker ----------
 
 function BackgroundPicker() {
@@ -221,6 +725,15 @@ function BackgroundPicker() {
         if (bgType !== "image")
           setBackgroundColor(`url(${getOriginalImageUrl(IMAGE_CATEGORIES.glass[0])})`);
         break;
+    }
+  }
+
+  async function pickCustomImage() {
+    try {
+      const shot = await importImageFromDialog();
+      if (shot) setBackgroundColor(`url(${dataUrlFromCapture(shot.data)})`);
+    } catch (e) {
+      notify.error(e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -324,6 +837,14 @@ function BackgroundPicker() {
 
       {bgType === "image" && (
         <div className="mt-3 space-y-4">
+          <button
+            type="button"
+            onClick={pickCustomImage}
+            className="glass-chip flex w-full items-center justify-center gap-2 rounded-lg py-2 text-[11px] font-medium text-[var(--color-muted)] transition hover:text-[var(--color-fg)]"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Use your own image
+          </button>
           {Object.entries(IMAGE_CATEGORIES).map(([category, images]) => (
             <div key={category}>
               <div className="mb-1.5 text-[11px] font-medium capitalize text-[var(--color-muted)]">
@@ -346,162 +867,37 @@ function BackgroundPicker() {
   );
 }
 
-// ---------- Size section ----------
-
-function SizeSection() {
+function FrameRoundness() {
+  const screenshot = useAppStore((s) => s.screenshot);
+  const padding = useEditorStore((s) => s.padding);
   const outputRatio = useEditorStore((s) => s.outputRatio);
-  const setOutputRatio = useEditorStore((s) => s.setOutputRatio);
   const customDimensions = useEditorStore((s) => s.customDimensions);
-  const setCustomDimensions = useEditorStore((s) => s.setCustomDimensions);
-  const [category, setCategory] = useState("standard");
-  const [w, setW] = useState("");
-  const [h, setH] = useState("");
+  const frameRoundness = useEditorStore((s) => s.frameRoundness);
+  const setFrameRoundness = useEditorStore((s) => s.setFrameRoundness);
 
-  const ratios = ["auto", "1:1", "4:3", "16:9", "9:16", "3:4"] as const;
-  const presets = SIZE_PRESETS.filter((p) => p.category === category);
-
-  function applyCustom() {
-    const width = parseInt(w, 10);
-    const height = parseInt(h, 10);
-    if (width > 0 && height > 0) {
-      setCustomDimensions({ width, height });
-    }
-  }
+  const dims = screenshot
+    ? calculateOutputDimensions(
+        screenshot.width,
+        screenshot.height,
+        padding,
+        outputRatio,
+        customDimensions,
+      )
+    : { totalWidth: 1920, totalHeight: 1080 };
+  const maxRadius = Math.max(
+    0,
+    Math.floor(Math.min(dims.totalWidth, dims.totalHeight) / 2),
+  );
 
   return (
-    <div className="space-y-4">
-      <div>
-        <SectionLabel>Aspect ratio</SectionLabel>
-        <div className="glass-inset grid grid-cols-6 gap-1 p-1">
-          {ratios.map((r) => {
-            const active = !customDimensions && outputRatio === r;
-            return (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setOutputRatio(r)}
-                className={cn(
-                  "rounded-[8px] py-1.5 text-[10px] font-medium transition-all",
-                  active
-                    ? "bg-white/10 text-[var(--color-fg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
-                    : "text-[var(--color-muted)] hover:bg-white/5 hover:text-[var(--color-fg)]/80",
-                )}
-              >
-                {r === "auto" ? "Auto" : r}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div>
-        <SectionLabel>Custom size</SectionLabel>
-        <div className="flex items-center gap-1.5">
-          <input
-            type="number"
-            className="no-spin glass-chip h-9 w-full rounded-lg px-2.5 text-center font-mono text-xs text-[var(--color-fg)] outline-none placeholder:text-[var(--color-muted)]/60 focus:border-[var(--color-accent)]/50"
-            placeholder="Width"
-            value={w}
-            onChange={(e) => setW(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && applyCustom()}
-          />
-          <span className="text-[10px] text-[var(--color-muted)]">×</span>
-          <input
-            type="number"
-            className="no-spin glass-chip h-9 w-full rounded-lg px-2.5 text-center font-mono text-xs text-[var(--color-fg)] outline-none placeholder:text-[var(--color-muted)]/60 focus:border-[var(--color-accent)]/50"
-            placeholder="Height"
-            value={h}
-            onChange={(e) => setH(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && applyCustom()}
-          />
-          <button
-            type="button"
-            onClick={applyCustom}
-            className="h-9 shrink-0 rounded-lg bg-[var(--color-accent)] px-3 text-xs font-semibold text-[var(--color-accent-ink)] transition hover:brightness-110"
-          >
-            Set
-          </button>
-        </div>
-        {customDimensions && (
-          <div className="mt-1.5 flex items-center justify-between text-[11px] text-[var(--color-muted)]">
-            <span className="font-mono">
-              {customDimensions.width} × {customDimensions.height}
-            </span>
-            <button
-              type="button"
-              className="text-[var(--color-accent)] hover:underline"
-              onClick={() => setCustomDimensions(null)}
-            >
-              Clear
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div>
-        <SectionLabel>Presets</SectionLabel>
-        <div className="mb-2 flex gap-1 overflow-x-auto pb-1">
-          {SIZE_CATEGORIES.map((c) => {
-            const active = category === c.id;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setCategory(c.id)}
-                className={cn(
-                  "flex shrink-0 items-center rounded-lg px-2.5 py-1.5 text-[10px] font-semibold tracking-wide transition",
-                  active
-                    ? "bg-[var(--color-accent-soft)] text-[var(--color-accent-2)]"
-                    : "glass-chip text-[var(--color-muted)] hover:text-[var(--color-fg)]",
-                )}
-                title={c.id}
-              >
-                {c.label}
-              </button>
-            );
-          })}
-        </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          {presets.map((p, i) => {
-            const active =
-              customDimensions?.width === p.width && customDimensions?.height === p.height;
-            const aspect = p.width / p.height;
-            const previewW = aspect >= 1 ? 34 : 34 * aspect;
-            const previewH = aspect >= 1 ? 34 / aspect : 34;
-            return (
-              <button
-                key={i}
-                type="button"
-                onClick={() => {
-                  setCustomDimensions({ width: p.width, height: p.height });
-                  setW(String(p.width));
-                  setH(String(p.height));
-                }}
-                className={cn(
-                  "glass-chip flex items-center gap-2.5 rounded-lg p-2 text-left transition hover:bg-white/8",
-                  active && "ring-1 ring-[var(--color-accent)]",
-                )}
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center">
-                  <div
-                    className="rounded-[3px] border border-white/25 bg-white/10"
-                    style={{ width: previewW, height: Math.max(previewH, 6) }}
-                  />
-                </div>
-                <div className="min-w-0">
-                  <div className="truncate text-[11px] font-medium text-[var(--color-fg)]">
-                    {p.name}
-                  </div>
-                  <div className="font-mono text-[9px] text-[var(--color-muted)]">
-                    {p.width}×{p.height}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </div>
+    <LiquidSlider
+      label="Roundness"
+      value={Math.min(frameRoundness, maxRadius)}
+      min={0}
+      max={Math.max(maxRadius, 1)}
+      unit="px"
+      onChange={setFrameRoundness}
+    />
   );
 }
 
@@ -516,8 +912,6 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
   const screenshot = useAppStore((s) => s.screenshot);
   const padding = useEditorStore((s) => s.padding);
   const setPadding = useEditorStore((s) => s.setPadding);
-  const shadowSize = useEditorStore((s) => s.shadowSize);
-  const setShadowSize = useEditorStore((s) => s.setShadowSize);
 
   const maxPadding = screenshot
     ? Math.max(80, Math.floor(Math.min(screenshot.width, screenshot.height) / 3))
@@ -557,6 +951,8 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
         {tab === "mockup" && (
           <>
+            <MagicPresetPanel />
+
             <div>
               <SectionLabel>Media</SectionLabel>
               <button
@@ -583,6 +979,8 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
               )}
             </div>
 
+            <StyleGrid />
+
             <LiquidSlider
               label="Padding"
               value={Math.min(padding, maxPadding)}
@@ -594,20 +992,22 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
 
             <BorderPresets />
 
-            <LiquidSlider
-              label="Shadow"
-              value={shadowSize}
-              min={0}
-              max={100}
-              onChange={setShadowSize}
-            />
+            <ShadowSection />
+
+            <VisibilitySection />
+
+            <DetailsSection />
           </>
         )}
 
         {tab === "frame" && (
           <>
-            <SizeSection />
+            <FramePicker />
+            <FrameRoundness />
+            <EffectsSection />
+            <SceneSection />
             <BackgroundPicker />
+            <MagicBackgrounds />
           </>
         )}
       </div>

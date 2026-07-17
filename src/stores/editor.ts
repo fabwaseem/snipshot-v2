@@ -4,16 +4,30 @@ import type {
   Annotation,
   CustomDimensions,
   EditorTool,
+  LightPosition,
+  MockupStyle,
   OutputRatio,
+  SceneType,
+  ShadowMode,
 } from "@/types";
 
 interface EditorState {
   padding: number;
   cornerRadius: number;
+  frameRoundness: number;
   shadowSize: number;
   backgroundColor: string;
   outputRatio: OutputRatio;
   customDimensions: CustomDimensions | null;
+  mockupStyle: MockupStyle;
+  shadowMode: ShadowMode;
+  shadowOpacity: number;
+  lightPos: LightPosition;
+  hideMockup: boolean;
+  noiseOpacity: number;
+  watermarkEnabled: boolean;
+  watermarkText: string;
+  scene: SceneType;
   activeTool: EditorTool;
   annotations: Annotation[];
   selectedId: string | null;
@@ -25,7 +39,17 @@ interface EditorState {
   future: Annotation[][];
   setPadding: (n: number) => void;
   setCornerRadius: (n: number) => void;
+  setFrameRoundness: (n: number) => void;
   setShadowSize: (n: number) => void;
+  setMockupStyle: (s: MockupStyle) => void;
+  setShadowMode: (m: ShadowMode) => void;
+  setShadowOpacity: (n: number) => void;
+  setLightPos: (p: LightPosition) => void;
+  setHideMockup: (b: boolean) => void;
+  setNoiseOpacity: (n: number) => void;
+  setWatermarkEnabled: (b: boolean) => void;
+  setWatermarkText: (t: string) => void;
+  setScene: (s: SceneType) => void;
   setBackgroundColor: (c: string) => void;
   setOutputRatio: (r: OutputRatio) => void;
   setCustomDimensions: (d: CustomDimensions | null) => void;
@@ -55,11 +79,21 @@ const TOOL_DEFAULTS = {
 const FRAME_DEFAULTS = {
   padding: 48,
   cornerRadius: 14,
+  frameRoundness: 0,
   shadowSize: 28,
   backgroundColor:
     "linear-gradient(140deg, #ff6432 12.8%, #ff0065 43.52%, #7b2eff 84.34%)",
   outputRatio: "auto" as OutputRatio,
   customDimensions: null as CustomDimensions | null,
+  mockupStyle: "default" as MockupStyle,
+  shadowMode: "spread" as ShadowMode,
+  shadowOpacity: 55,
+  lightPos: { x: 0.35, y: -0.45 } as LightPosition,
+  hideMockup: false,
+  noiseOpacity: 0,
+  watermarkEnabled: false,
+  watermarkText: "Made with Snipshot",
+  scene: "none" as SceneType,
 };
 
 function pushHistory(annotations: Annotation[], history: Annotation[][]) {
@@ -77,7 +111,17 @@ export const useEditorStore = create<EditorState>()(
       future: [],
       setPadding: (padding) => set({ padding }),
       setCornerRadius: (cornerRadius) => set({ cornerRadius }),
+      setFrameRoundness: (frameRoundness) => set({ frameRoundness }),
       setShadowSize: (shadowSize) => set({ shadowSize }),
+      setMockupStyle: (mockupStyle) => set({ mockupStyle }),
+      setShadowMode: (shadowMode) => set({ shadowMode }),
+      setShadowOpacity: (shadowOpacity) => set({ shadowOpacity }),
+      setLightPos: (lightPos) => set({ lightPos }),
+      setHideMockup: (hideMockup) => set({ hideMockup }),
+      setNoiseOpacity: (noiseOpacity) => set({ noiseOpacity }),
+      setWatermarkEnabled: (watermarkEnabled) => set({ watermarkEnabled }),
+      setWatermarkText: (watermarkText) => set({ watermarkText }),
+      setScene: (scene) => set({ scene }),
       setBackgroundColor: (backgroundColor) => set({ backgroundColor }),
       setOutputRatio: (outputRatio) =>
         set({ outputRatio, customDimensions: null }),
@@ -160,6 +204,7 @@ export const useEditorStore = create<EditorState>()(
           history: [],
           future: [],
           customDimensions: null,
+          hideMockup: false,
         }),
     }),
     {
@@ -167,9 +212,18 @@ export const useEditorStore = create<EditorState>()(
       partialize: (s) => ({
         padding: s.padding,
         cornerRadius: s.cornerRadius,
+        frameRoundness: s.frameRoundness,
         shadowSize: s.shadowSize,
         backgroundColor: s.backgroundColor,
         outputRatio: s.outputRatio,
+        mockupStyle: s.mockupStyle,
+        shadowMode: s.shadowMode,
+        shadowOpacity: s.shadowOpacity,
+        lightPos: s.lightPos,
+        noiseOpacity: s.noiseOpacity,
+        watermarkEnabled: s.watermarkEnabled,
+        watermarkText: s.watermarkText,
+        scene: s.scene,
       }),
     },
   ),

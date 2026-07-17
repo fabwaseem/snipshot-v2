@@ -83,15 +83,41 @@ export type OutputRatio =
   | "auto"
   | "1:1"
   | "4:3"
+  | "5:4"
   | "3:2"
   | "16:9"
   | "9:16"
+  | "4:5"
   | "3:4"
   | "2:3";
 
 export interface CustomDimensions {
   width: number;
   height: number;
+}
+
+export type MockupStyle =
+  | "default"
+  | "glass-light"
+  | "glass-dark"
+  | "liquid-glass"
+  | "inset-light"
+  | "inset-dark"
+  | "outline"
+  | "border"
+  | "retro"
+  | "card"
+  | "stack"
+  | "stack-2";
+
+export type ShadowMode = "none" | "spread" | "hug" | "adaptive";
+
+export type SceneType = "none" | "shadow" | "shapes";
+
+export interface LightPosition {
+  /** Normalized -1..1, where the light comes FROM. Shadow falls opposite. */
+  x: number;
+  y: number;
 }
 
 export interface HotkeyConfig {
