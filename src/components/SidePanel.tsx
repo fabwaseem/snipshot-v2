@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  CaretDown,
   DotsThree,
   Eye,
   EyeSlash,
@@ -8,17 +9,16 @@ import {
   Shuffle,
   Sparkle,
   UploadSimple,
+  X,
 } from "@phosphor-icons/react";
 import { FramePicker } from "@/components/FramePicker";
 import { WatermarkButton } from "@/components/WatermarkButton";
 import { ShapeLayoutPreview } from "@/components/preview/ShapeSceneLayer";
+import { StyleThumb } from "@/components/StyleThumb";
+import { ShadowThumb } from "@/components/ShadowThumb";
 import { Button } from "@/components/ui/button";
 import { PhIcon } from "@/components/ui/icon";
-import {
-  ChoiceTile,
-  Section,
-  SwatchGrid,
-} from "@/components/ui/section";
+import { ChoiceTile, Section, SwatchGrid } from "@/components/ui/section";
 import { ToggleGroup } from "@/components/ui/segmented";
 import { SidePopover } from "@/components/ui/side-popover";
 import { Slider } from "@/components/ui/slider";
@@ -38,7 +38,8 @@ import {
   type BackgroundType,
 } from "@/lib/background";
 import {
-  buildMatchedBackgrounds,
+  buildMagicGradientPack,
+  hslToRgbCss,
   useImagePalette,
 } from "@/lib/magic";
 import {
@@ -222,8 +223,7 @@ function StyleOptions() {
           </div>
           <div className="grid grid-cols-8 gap-1">
             {STYLE_COLOR_PRESETS.map((c) => {
-              const active =
-                tuning.color.toLowerCase() === c.toLowerCase();
+              const active = tuning.color.toLowerCase() === c.toLowerCase();
               return (
                 <button
                   key={c}
@@ -266,19 +266,14 @@ function StyleGrid() {
             >
               <div
                 className={cn(
-                  "overflow-hidden rounded-[var(--radius-md)] border bg-[var(--color-inset)] transition-colors",
+                  "overflow-hidden rounded-[10px] border bg-[var(--color-inset)] transition-colors",
                   active
-                    ? "border-[var(--color-fg)]"
-                    : "border-transparent group-hover:border-[var(--color-border-strong)]",
+                    ? "border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]"
+                    : "border-[var(--color-border)] group-hover:border-[var(--color-border-strong)]",
                 )}
                 style={{ aspectRatio: "4 / 3" }}
               >
-                <img
-                  src={`/styles/${s.id}.png`}
-                  alt=""
-                  draggable={false}
-                  className="h-full w-full object-cover"
-                />
+                <StyleThumb style={s.id} />
               </div>
               <span
                 className={cn(
@@ -307,14 +302,26 @@ function BorderPresets() {
   const cornerRadius = useEditorStore((s) => s.cornerRadius);
   const setCornerRadius = useEditorStore((s) => s.setCornerRadius);
 
-  const minDim = screenshot ? Math.min(screenshot.width, screenshot.height) : 800;
+  const minDim = screenshot
+    ? Math.min(screenshot.width, screenshot.height)
+    : 800;
   const presets = [
     { label: "Sharp", value: 0, d: "M5 5 L5 19 M5 5 L19 5" },
-    { label: "Curved", value: Math.round(minDim * 0.05), d: "M5 19 L5 12 Q5 5 12 5 L19 5" },
-    { label: "Round", value: Math.round(minDim * 0.1), d: "M5 19 A14 14 0 0 1 19 5" },
+    {
+      label: "Curved",
+      value: Math.round(minDim * 0.05),
+      d: "M5 19 L5 12 Q5 5 12 5 L19 5",
+    },
+    {
+      label: "Round",
+      value: Math.round(minDim * 0.1),
+      d: "M5 19 A14 14 0 0 1 19 5",
+    },
   ];
 
-  const activePreset = presets.find((p) => Math.abs(cornerRadius - p.value) < 1);
+  const activePreset = presets.find(
+    (p) => Math.abs(cornerRadius - p.value) < 1,
+  );
 
   return (
     <Section label="Border">
@@ -366,13 +373,9 @@ function BorderPresets() {
 
 // ---------- Shadow section ----------
 
-const SHADOW_MODES: { id: ShadowMode; label: string; preview: React.CSSProperties }[] = [
-  { id: "none", label: "None", preview: {} },
-  {
-    id: "shadow",
-    label: "Shadow",
-    preview: { boxShadow: "4px 8px 18px rgba(0,0,0,0.7)" },
-  },
+const SHADOW_MODES: { id: ShadowMode; label: string }[] = [
+  { id: "none", label: "None" },
+  { id: "shadow", label: "Shadow" },
 ];
 
 function LightPad() {
@@ -397,8 +400,14 @@ function LightPad() {
     const el = padRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const x = Math.min(1, Math.max(-1, ((clientX - rect.left) / rect.width) * 2 - 1));
-    const y = Math.min(1, Math.max(-1, ((clientY - rect.top) / rect.height) * 2 - 1));
+    const x = Math.min(
+      1,
+      Math.max(-1, ((clientX - rect.left) / rect.width) * 2 - 1),
+    );
+    const y = Math.min(
+      1,
+      Math.max(-1, ((clientY - rect.top) / rect.height) * 2 - 1),
+    );
     setLightPos({ x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 });
   }
 
@@ -487,23 +496,41 @@ function ShadowSection() {
 
   return (
     <Section label="Shadow">
-      <div className="grid grid-cols-2 gap-1">
-        {SHADOW_MODES.map((m) => (
-          <ChoiceTile
-            key={m.id}
-            active={shadowMode === m.id}
-            label={m.label}
-            aspect="5/3"
-            onClick={() => setShadowMode(m.id)}
-          >
-            <div className="flex h-full items-center justify-center bg-gradient-to-br from-[#2b3040] to-[#161a26]">
+      <div className="grid grid-cols-2 gap-1.5">
+        {SHADOW_MODES.map((m) => {
+          const active = shadowMode === m.id;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setShadowMode(m.id)}
+              title={m.label}
+              className="group flex flex-col gap-1 text-left"
+            >
               <div
-                className="h-[48%] w-[42%] rounded-[3px] bg-gradient-to-br from-slate-200 to-slate-400"
-                style={m.preview}
-              />
-            </div>
-          </ChoiceTile>
-        ))}
+                className={cn(
+                  "overflow-hidden rounded-[10px] border bg-[var(--color-inset)] transition-colors",
+                  active
+                    ? "border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]"
+                    : "border-[var(--color-border)] group-hover:border-[var(--color-border-strong)]",
+                )}
+                style={{ aspectRatio: "5 / 3" }}
+              >
+                <ShadowThumb mode={m.id} />
+              </div>
+              <span
+                className={cn(
+                  "truncate text-center text-[10px] leading-tight",
+                  active
+                    ? "text-[var(--color-fg)]"
+                    : "text-[var(--color-muted)] group-hover:text-[var(--color-fg)]",
+                )}
+              >
+                {m.label}
+              </span>
+            </button>
+          );
+        })}
       </div>
       {shadowMode === "shadow" && (
         <div className="space-y-2.5">
@@ -749,7 +776,14 @@ const SCENES: { id: SceneType; label: string; preview: React.ReactNode }[] = [
     label: "None",
     preview: (
       <div className="flex h-full w-full items-center justify-center text-[var(--color-muted)]">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+        >
           <circle cx="12" cy="12" r="9" />
           <path d="M5 5 L19 19" />
         </svg>
@@ -797,10 +831,7 @@ function ShadowScenePicker() {
     if (base.includes(sceneShadowId as (typeof SHADOW_SCENE_IDS)[number])) {
       return base;
     }
-    return [
-      sceneShadowId,
-      ...base.slice(0, SHADOW_SCENE_COLLAPSED_COUNT - 1),
-    ];
+    return [sceneShadowId, ...base.slice(0, SHADOW_SCENE_COLLAPSED_COUNT - 1)];
   }, [expanded, sceneShadowId]);
 
   return (
@@ -898,9 +929,7 @@ function ShapeScenePicker() {
     let next = Math.floor(Math.random() * (layoutCount - 1));
     if (next >= lastLayoutRef.current) next += 1;
     lastLayoutRef.current = next;
-    setShapes(
-      shapesFromLayoutPreservingLocked(shapes, next, `r${Date.now()}`),
-    );
+    setShapes(shapesFromLayoutPreservingLocked(shapes, next, `r${Date.now()}`));
   };
 
   const locked = !!selected?.locked;
@@ -960,9 +989,7 @@ function ShapeScenePicker() {
               <button
                 type="button"
                 title={locked ? "Unlock shape" : "Lock shape"}
-                onClick={() =>
-                  updateShape(selected.id, { locked: !locked })
-                }
+                onClick={() => updateShape(selected.id, { locked: !locked })}
                 className={cn(
                   "flex h-6 w-6 items-center justify-center rounded-[var(--radius-xs)] transition-colors",
                   locked
@@ -1003,9 +1030,13 @@ function ShapeScenePicker() {
               max={100}
               unit="%"
               onChange={(opacity) =>
-                updateShape(selected.id, { opacity }, {
-                  coalesceKey: `shape-opacity:${selected.id}`,
-                })
+                updateShape(
+                  selected.id,
+                  { opacity },
+                  {
+                    coalesceKey: `shape-opacity:${selected.id}`,
+                  },
+                )
               }
               compact
             />
@@ -1016,9 +1047,13 @@ function ShapeScenePicker() {
               max={220}
               unit="%"
               onChange={(v) =>
-                updateShape(selected.id, { scale: v / 100 }, {
-                  coalesceKey: `shape-scale:${selected.id}`,
-                })
+                updateShape(
+                  selected.id,
+                  { scale: v / 100 },
+                  {
+                    coalesceKey: `shape-scale:${selected.id}`,
+                  },
+                )
               }
               compact
             />
@@ -1029,9 +1064,13 @@ function ShapeScenePicker() {
               max={80}
               unit="%"
               onChange={(v) =>
-                updateShape(selected.id, { blurEm: v / 100 }, {
-                  coalesceKey: `shape-blur:${selected.id}`,
-                })
+                updateShape(
+                  selected.id,
+                  { blurEm: v / 100 },
+                  {
+                    coalesceKey: `shape-blur:${selected.id}`,
+                  },
+                )
               }
               compact
             />
@@ -1042,9 +1081,13 @@ function ShapeScenePicker() {
               max={180}
               unit="°"
               onChange={(rotate) =>
-                updateShape(selected.id, { rotate }, {
-                  coalesceKey: `shape-rotate:${selected.id}`,
-                })
+                updateShape(
+                  selected.id,
+                  { rotate },
+                  {
+                    coalesceKey: `shape-rotate:${selected.id}`,
+                  },
+                )
               }
               compact
             />
@@ -1105,32 +1148,179 @@ function SceneSection() {
   );
 }
 
-// ---------- Magic backgrounds (Frame tab) ----------
+// ---------- Magic from-image gradients (under Gradients tab) ----------
 
-function MatchedBackgrounds() {
-  const screenshot = useAppStore((s) => s.screenshot);
-  const palette = useImagePalette(screenshot);
-  const backgrounds = useMemo(() => buildMatchedBackgrounds(palette), [palette]);
-  const backgroundColor = useEditorStore((s) => s.backgroundColor);
-  const setBackgroundColor = useEditorStore((s) => s.setBackgroundColor);
+const MAGIC_COLLAPSED = 7;
+
+function MagicExpandRow({
+  items,
+  backgroundColor,
+  onSelect,
+}: {
+  items: string[];
+  backgroundColor: string;
+  onSelect: (v: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  if (!items.length) return null;
+
+  const visible = expanded ? items : items.slice(0, MAGIC_COLLAPSED);
+  const hasMore = items.length > MAGIC_COLLAPSED;
 
   return (
-    <Section label="From image">
-      {backgrounds.length ? (
-        <SwatchGrid
-          items={backgrounds}
-          isSelected={(g) => backgroundColor === g}
-          onSelect={setBackgroundColor}
-          renderStyle={(g) => ({ background: g })}
+    <div className="grid grid-cols-4 gap-1">
+      {visible.map((item) => (
+        <button
+          key={item.slice(0, 80)}
+          type="button"
+          onClick={() => onSelect(item)}
+          className={cn(
+            "aspect-square rounded-[var(--radius-sm)] border transition-transform hover:scale-[1.03]",
+            backgroundColor === item
+              ? "border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]"
+              : "border-[var(--color-border)]",
+          )}
+          style={{ background: item }}
         />
-      ) : (
-        <div className="inset p-2.5 text-center text-[10px] leading-relaxed text-[var(--color-muted)]">
-          Matched backgrounds appear after
-          <br />
-          colors are read from your shot
+      ))}
+      {hasMore && (
+        <button
+          type="button"
+          title={expanded ? "Show less" : "Show more"}
+          onClick={() => setExpanded((v) => !v)}
+          className="flex aspect-square items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border)] text-[var(--color-muted)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-fg)]"
+        >
+          <PhIcon
+            icon={CaretDown}
+            size={14}
+            className={cn("transition-transform", expanded && "rotate-180")}
+          />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function MagicFromImage({ mode }: { mode: "solid" | "gradient" }) {
+  const screenshot = useAppStore((s) => s.screenshot);
+  const palette = useImagePalette(screenshot);
+  const backgroundColor = useEditorStore((s) => s.backgroundColor);
+  const setBackgroundColor = useEditorStore((s) => s.setBackgroundColor);
+  const [enabled, setEnabled] = useState<boolean[]>([]);
+
+  useEffect(() => {
+    setEnabled(palette.map(() => true));
+  }, [screenshot, palette.length]);
+
+  const activeColors = useMemo(() => {
+    const on = palette.filter((_, i) => enabled[i] !== false);
+    return on.length ? on : palette.slice(0, 1);
+  }, [palette, enabled]);
+
+  const pack = useMemo(
+    () => buildMagicGradientPack(activeColors),
+    [activeColors],
+  );
+
+  const toggle = (index: number) => {
+    setEnabled((prev) => {
+      const next = palette.map((_, i) => prev[i] !== false);
+      const activeCount = next.filter(Boolean).length;
+      if (next[index] && activeCount <= 1) return prev;
+      next[index] = !next[index];
+      return next;
+    });
+  };
+
+  if (!screenshot) {
+    return (
+      <div className="inset p-2.5 text-center text-[10px] leading-relaxed text-[var(--color-muted)]">
+        Capture or import a shot to generate
+        <br />
+        palette-matched {mode === "solid" ? "colors" : "gradients"}
+      </div>
+    );
+  }
+
+  if (!palette.length) {
+    return (
+      <div className="inset p-2.5 text-center text-[10px] leading-relaxed text-[var(--color-muted)]">
+        Reading colors from your image…
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <div className="flex gap-1">
+          {palette.map((c, i) => {
+            const on = enabled[i] !== false;
+            return (
+              <button
+                key={`${c.h}-${c.s}-${c.l}-${i}`}
+                type="button"
+                title={on ? "Exclude from palette" : "Include in palette"}
+                onClick={() => toggle(i)}
+                className={cn(
+                  "relative h-12 flex-1 overflow-hidden rounded-[var(--radius-sm)] border transition-opacity",
+                  on
+                    ? "border-[var(--color-border-strong)]"
+                    : "border-[var(--color-border)] opacity-40",
+                )}
+                style={{ background: hslToRgbCss(c) }}
+              >
+                <span
+                  className={cn(
+                    "absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm",
+                    !on && "bg-[var(--color-accent)]",
+                  )}
+                >
+                  <PhIcon icon={on ? X : Sparkle} size={9} weight="bold" />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-center text-[9px] text-[var(--color-faint)]">
+          Click colors above to customize palette
+        </p>
+      </div>
+
+      {mode === "solid" && pack.solids.length > 0 && (
+        <MagicExpandRow
+          items={pack.solids}
+          backgroundColor={backgroundColor}
+          onSelect={setBackgroundColor}
+        />
+      )}
+
+      {mode === "gradient" && pack.gradients.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--color-faint)]">
+            Gradients
+          </div>
+          <MagicExpandRow
+            items={pack.gradients}
+            backgroundColor={backgroundColor}
+            onSelect={setBackgroundColor}
+          />
         </div>
       )}
-    </Section>
+
+      {mode === "gradient" && pack.meshes.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--color-faint)]">
+            Mesh
+          </div>
+          <MagicExpandRow
+            items={pack.meshes}
+            backgroundColor={backgroundColor}
+            onSelect={setBackgroundColor}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -1138,11 +1328,37 @@ function MatchedBackgrounds() {
 
 function TransparentBgIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" aria-hidden>
-      <rect width="24" height="24" rx="6" fill="url(#bg-trans-pat)" fillOpacity="0.45" />
-      <rect width="23" height="23" x="0.5" y="0.5" rx="5.5" stroke="currentColor" strokeOpacity="0.2" />
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      fill="none"
+      viewBox="0 0 24 24"
+      aria-hidden
+    >
+      <rect
+        width="24"
+        height="24"
+        rx="6"
+        fill="url(#bg-trans-pat)"
+        fillOpacity="0.45"
+      />
+      <rect
+        width="23"
+        height="23"
+        x="0.5"
+        y="0.5"
+        rx="5.5"
+        stroke="currentColor"
+        strokeOpacity="0.2"
+      />
       <defs>
-        <pattern id="bg-trans-pat" width="8" height="8" patternUnits="userSpaceOnUse">
+        <pattern
+          id="bg-trans-pat"
+          width="8"
+          height="8"
+          patternUnits="userSpaceOnUse"
+        >
           <rect width="4" height="4" fill="#c8c8c8" />
           <rect x="4" y="4" width="4" height="4" fill="#c8c8c8" />
           <rect x="4" width="4" height="4" fill="#8e8e8e" />
@@ -1155,7 +1371,13 @@ function TransparentBgIcon() {
 
 function ColorBgIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      aria-hidden
+    >
       <path
         fill="currentColor"
         d="m14.438 10.609-3.542 3.559c-.316.315-.719.425-1.051.073-.34-.377-.269-.724.088-1.088l3.513-3.565-.533-.536-6.364 6.403C4.198 17.823 5.279 17.51 4 19.326l.627.674c1.744-1.281 1.556-.072 3.946-2.466l6.392-6.398zm1.621 1.407.189-.211c.354-.382.378-.827-.01-1.215L16 10.351c1.163-1.051 2.484-1.223 3.283-2.042 1.132-1.147.769-2.759-.031-3.564-.794-.807-2.377-1.152-3.54-.031-.82.797-.984 2.135-2.028 3.306l-.235-.24c-.379-.385-.829-.364-1.209-.01l-.204.19c-.463.43-.367.833.018 1.223l2.79 2.81c.391.393.793.484 1.215.023"
@@ -1166,7 +1388,13 @@ function ColorBgIcon() {
 
 function GradientBgIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      aria-hidden
+    >
       <path
         fill="currentColor"
         d="M15.7 10.845H22V22H2V10.845h6.299v5.576H15.7zM15.7 2H8.299v5.576H15.7z"
@@ -1177,7 +1405,13 @@ function GradientBgIcon() {
 
 function ImageBgIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      aria-hidden
+    >
       <path
         fill="currentColor"
         d="M15.9 3C18.95 3 21 5.14 21 8.325v7.35C21 18.859 18.95 21 15.899 21h-7.8C5.049 21 3 18.859 3 15.675v-7.35C3 5.14 5.049 3 8.099 3zm.992 9.495c-.964-.602-1.709.243-1.91.513-.194.261-.36.549-.536.837-.429.711-.92 1.53-1.771 2.006-1.236.685-2.175.054-2.85-.405a5 5 0 0 0-.745-.44c-.604-.261-1.148.036-1.955 1.062-.424.536-.844 1.067-1.269 1.596-.255.317-.194.806.149 1.017.548.337 1.216.519 1.97.519h7.585c.428 0 .857-.059 1.266-.193a3.33 3.33 0 0 0 2.035-1.9c.322-.765.479-1.694.177-2.467-.1-.256-.25-.495-.461-.705-.553-.549-1.07-1.061-1.685-1.44M8.848 6.6a2.251 2.251 0 0 0 0 4.5c1.24 0 2.25-1.01 2.25-2.25 0-1.241-1.01-2.25-2.25-2.25"
@@ -1192,7 +1426,7 @@ const BG_TYPE_OPTIONS: {
   icon: ReactNode;
 }[] = [
   { id: "transparent", label: "Transparent", icon: <TransparentBgIcon /> },
-  { id: "solid", label: "Color", icon: <ColorBgIcon /> },
+  { id: "solid", label: "Solids", icon: <ColorBgIcon /> },
   { id: "gradient", label: "Gradient", icon: <GradientBgIcon /> },
   { id: "image", label: "Image", icon: <ImageBgIcon /> },
 ];
@@ -1214,11 +1448,14 @@ function BackgroundPicker() {
         setBackgroundColor(customColor);
         break;
       case "gradient":
-        if (bgType !== "gradient") setBackgroundColor(GRADIENT_CATEGORIES.vibrant[0]);
+        if (bgType !== "gradient")
+          setBackgroundColor(GRADIENT_CATEGORIES.vibrant[0]);
         break;
       case "image":
         if (bgType !== "image")
-          setBackgroundColor(`url(${getOriginalImageUrl(IMAGE_CATEGORIES.glass[0])})`);
+          setBackgroundColor(
+            `url(${getOriginalImageUrl(IMAGE_CATEGORIES.glass[0])})`,
+          );
         break;
     }
   }
@@ -1257,7 +1494,9 @@ function BackgroundPicker() {
               <span
                 className={cn(
                   "w-full truncate text-center text-[9px] font-medium",
-                  active ? "text-[var(--color-fg)]" : "text-[var(--color-faint)]",
+                  active
+                    ? "text-[var(--color-fg)]"
+                    : "text-[var(--color-faint)]",
                 )}
               >
                 {opt.label}
@@ -1268,53 +1507,79 @@ function BackgroundPicker() {
       </div>
 
       {bgType === "solid" && (
-        <div className="space-y-2.5">
-          <label className="surface-2 flex h-8 cursor-pointer items-center gap-2 px-2">
-            <span
-              className="h-4 w-4 rounded-[var(--radius-xs)] border border-[var(--color-border)]"
-              style={{ background: customColor }}
-            />
-            <span className="text-[11px] text-[var(--color-muted)]">Custom color</span>
-            <span className="ml-auto font-mono text-[10px] text-[var(--color-faint)]">
-              {customColor}
-            </span>
-            <input
-              type="color"
-              className="h-0 w-0 opacity-0"
-              value={customColor}
-              onChange={(e) => {
-                setCustomColor(e.target.value);
-                setBackgroundColor(e.target.value);
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <div className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--color-faint)]">
+              From image
+            </div>
+            <MagicFromImage mode="solid" />
+          </div>
+
+          <div className="space-y-2.5 border-t border-[var(--color-border)] pt-3">
+            <div className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--color-faint)]">
+              Catalog
+            </div>
+            <label className="surface-2 flex h-8 cursor-pointer items-center gap-2 px-2">
+              <span
+                className="h-4 w-4 rounded-[var(--radius-xs)] border border-[var(--color-border)]"
+                style={{ background: customColor }}
+              />
+              <span className="text-[11px] text-[var(--color-muted)]">
+                Custom color
+              </span>
+              <span className="ml-auto font-mono text-[10px] text-[var(--color-faint)]">
+                {customColor}
+              </span>
+              <input
+                type="color"
+                className="h-0 w-0 opacity-0"
+                value={customColor}
+                onChange={(e) => {
+                  setCustomColor(e.target.value);
+                  setBackgroundColor(e.target.value);
+                }}
+              />
+            </label>
+            <SwatchGrid
+              items={SOLID_COLORS}
+              isSelected={(c) => backgroundColor === c}
+              onSelect={(c) => {
+                setCustomColor(c);
+                setBackgroundColor(c);
               }}
+              renderStyle={(c) => ({ background: c })}
             />
-          </label>
-          <SwatchGrid
-            items={SOLID_COLORS}
-            isSelected={(c) => backgroundColor === c}
-            onSelect={(c) => {
-              setCustomColor(c);
-              setBackgroundColor(c);
-            }}
-            renderStyle={(c) => ({ background: c })}
-          />
+          </div>
         </div>
       )}
 
       {bgType === "gradient" && (
         <div className="space-y-3">
-          {Object.entries(GRADIENT_CATEGORIES).map(([category, gradients]) => (
-            <div key={category}>
-              <div className="mb-1 text-[10px] font-medium capitalize text-[var(--color-muted)]">
-                {category}
-              </div>
-              <SwatchGrid
-                items={gradients}
-                isSelected={(g) => backgroundColor === g}
-                onSelect={setBackgroundColor}
-                renderStyle={(g) => ({ background: g })}
-              />
+          <div className="space-y-1.5">
+            <div className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--color-faint)]">
+              From image
             </div>
-          ))}
+            <MagicFromImage mode="gradient" />
+          </div>
+
+          <div className="space-y-3 border-t border-[var(--color-border)] pt-3">
+            <div className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--color-faint)]">
+              Catalog
+            </div>
+            {Object.entries(GRADIENT_CATEGORIES).map(([category, gradients]) => (
+              <div key={category}>
+                <div className="mb-1 text-[10px] font-medium capitalize text-[var(--color-muted)]">
+                  {category}
+                </div>
+                <SwatchGrid
+                  items={gradients}
+                  isSelected={(g) => backgroundColor === g}
+                  onSelect={setBackgroundColor}
+                  renderStyle={(g) => ({ background: g })}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -1339,7 +1604,9 @@ function BackgroundPicker() {
                   backgroundColor === `url(${getOriginalImageUrl(url)})` ||
                   backgroundColor === `url(${url})`
                 }
-                onSelect={(url) => setBackgroundColor(`url(${getOriginalImageUrl(url)})`)}
+                onSelect={(url) =>
+                  setBackgroundColor(`url(${getOriginalImageUrl(url)})`)
+                }
                 renderStyle={(url) => ({ backgroundImage: `url(${url})` })}
               />
             </div>
@@ -1487,9 +1754,10 @@ function MediaDropZone({
         onDragOver={onDragOver}
         onDrop={onDrop}
         className={cn(
-          "group relative flex w-full items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-inset)] transition-colors",
-          "min-h-[52px] px-3 py-2",
-          dragging && "border-[var(--color-accent)] bg-[var(--color-accent-soft)]",
+          "group relative flex w-full items-center justify-center overflow-hidden rounded-[10px] border border-[var(--color-border)] bg-[var(--color-inset)] transition-colors",
+          "min-h-[56px] px-3 py-2",
+          dragging &&
+            "border-[var(--color-accent)] bg-[var(--color-accent-soft)]",
           busy && "opacity-60",
         )}
       >
@@ -1524,7 +1792,7 @@ function MediaDropZone({
             dragging && "opacity-100",
           )}
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-accent)] text-[var(--color-accent-ink)] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.55)]">
+          <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[var(--color-accent)] text-[var(--color-accent-ink)] shadow-[0_6px_18px_-4px_rgba(0,0,0,0.55)]">
             <MediaDropIcon className="h-5 w-5" />
           </div>
         </div>
@@ -1548,12 +1816,15 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
   const setPadding = useEditorStore((s) => s.setPadding);
 
   const maxPadding = screenshot
-    ? Math.max(80, Math.floor(Math.min(screenshot.width, screenshot.height) / 3))
+    ? Math.max(
+        80,
+        Math.floor(Math.min(screenshot.width, screenshot.height) / 3),
+      )
     : 200;
 
   return (
-    <aside className="panel flex h-full w-64 shrink-0 flex-col overflow-hidden">
-      <div className="border-b border-[var(--color-border)] p-2">
+    <aside className="panel flex h-full w-72 shrink-0 flex-col overflow-hidden">
+      <div className="border-b border-[var(--color-border)] p-2.5">
         <ToggleGroup
           grow
           value={tab}
@@ -1565,17 +1836,12 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
         />
       </div>
 
-      <div className="min-h-0 flex-1 space-y-[var(--space-section)] overflow-y-auto p-2.5">
+      <div className="min-h-0 flex-1 space-y-[var(--space-section)] overflow-y-auto p-3">
         {tab === "mockup" && (
           <>
             <Section label="Media">
-              <MediaDropZone
-                screenshot={screenshot}
-                onImport={onImportImage}
-              />
+              <MediaDropZone screenshot={screenshot} onImport={onImportImage} />
             </Section>
-
-            <StyleGrid />
 
             <Slider
               label="Padding"
@@ -1586,6 +1852,8 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
               onChange={setPadding}
               compact
             />
+
+            <StyleGrid />
 
             <BorderPresets />
 
@@ -1604,7 +1872,6 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
             <EffectsSection />
             <SceneSection />
             <BackgroundPicker />
-            <MatchedBackgrounds />
           </>
         )}
       </div>

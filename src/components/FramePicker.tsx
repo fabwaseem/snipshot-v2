@@ -290,7 +290,7 @@ export function FramePicker() {
         ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="surface-2 flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors hover:border-[var(--color-border-strong)]"
+        className="group surface-2 flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:border-[var(--color-border-strong)]"
       >
         <FrameIcon ratio={triggerRatio} active size={28} />
         <div className="min-w-0 flex-1">
@@ -314,7 +314,7 @@ export function FramePicker() {
         createPortal(
           <div
             ref={menuRef}
-            className="surface fixed z-[99999] overflow-hidden shadow-xl"
+            className="fixed z-[99999] overflow-hidden rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)]/95 shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop-blur-md"
             style={{
               top: menuPos.top,
               left: menuPos.left,

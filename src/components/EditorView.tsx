@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { save } from "@tauri-apps/plugin-dialog";
 import { readFile } from "@tauri-apps/plugin-fs";
 import { FramePreview } from "@/components/preview/FramePreview";
 import { ExportToolbar } from "@/components/ExportToolbar";
@@ -123,7 +122,7 @@ export function EditorView() {
           } catch (err) {
             notify.error(String(err));
           }
-        } else if (key === "s" && !e.shiftKey) {
+        } else if (key === "s") {
           e.preventDefault();
           const frame = frameRef.current;
           if (!frame) return;
@@ -139,37 +138,6 @@ export function EditorView() {
               jpegQuality: config.export.jpegQuality,
             });
             notify.success("Saved");
-          } catch (err) {
-            notify.error(String(err));
-          }
-        } else if (key === "s" && e.shiftKey) {
-          e.preventDefault();
-          const frame = frameRef.current;
-          if (!frame) return;
-          try {
-            const path = await save({
-              defaultPath: `snipshot.${config.export.defaultFormat === "jpeg" ? "jpg" : "png"}`,
-              filters: [
-                { name: "PNG", extensions: ["png"] },
-                { name: "JPEG", extensions: ["jpg", "jpeg"] },
-              ],
-            });
-            if (!path) return;
-            const format =
-              path.toLowerCase().endsWith(".jpg") ||
-              path.toLowerCase().endsWith(".jpeg")
-                ? "jpeg"
-                : "png";
-            await api.saveImage(
-              await frameToBase64(frame, {
-                format,
-                jpegQuality: config.export.jpegQuality,
-              }),
-              path,
-              format,
-              config.export.jpegQuality,
-            );
-            notify.success("Exported");
           } catch (err) {
             notify.error(String(err));
           }
@@ -200,7 +168,7 @@ export function EditorView() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--color-bg)]">
-      <div className="flex min-h-0 flex-1 items-stretch gap-2 p-2 pt-1">
+      <div className="flex min-h-0 flex-1 items-stretch gap-2.5 p-2.5 pt-1">
         {!previewMode && <SidePanel onImportImage={handleImport} />}
         <div className="relative min-h-0 min-w-0 flex-1">
           <div
@@ -219,8 +187,8 @@ export function EditorView() {
           />
 
           {!previewMode && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center">
-              <div className="pointer-events-auto w-full">
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
+              <div className="pointer-events-auto">
                 <ExportToolbar frameRef={frameRef} />
               </div>
             </div>

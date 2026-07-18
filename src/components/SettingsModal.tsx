@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
+import { X } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Field, Section, SelectField } from "@/components/ui/section";
 import { Slider } from "@/components/ui/slider";
@@ -42,13 +43,22 @@ export function SettingsModal({ open: isOpen, onClose }: SettingsModalProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="surface w-full max-w-md p-4 shadow-2xl">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold">Settings</h2>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Close
-          </Button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+      <div className="panel w-full max-w-md p-4">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[15px] font-semibold tracking-tight">Settings</h2>
+            <p className="mt-0.5 text-[11px] text-[var(--color-muted)]">
+              Hotkeys, save folder, and export defaults
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={onClose}
+            title="Close"
+            icon={X}
+          />
         </div>
 
         <div className="space-y-4 text-[13px]">
@@ -141,33 +151,41 @@ export function SettingsModal({ open: isOpen, onClose }: SettingsModalProps) {
                     ...local,
                     export: {
                       ...local.export,
-                      defaultFormat: e.target.value as "png" | "jpeg",
+                      defaultFormat: e.target.value as AppConfig["export"]["defaultFormat"],
                     },
                   })
                 }
               >
                 <option value="png">PNG</option>
                 <option value="jpeg">JPEG</option>
+                <option value="webp">WebP</option>
               </SelectField>
-              <div className="min-w-0 flex-1">
-                <Slider
-                  compact
-                  label="JPEG quality"
-                  value={local.export.jpegQuality}
-                  min={50}
-                  max={100}
-                  onChange={(v) =>
-                    setLocal({
-                      ...local,
-                      export: { ...local.export, jpegQuality: v },
-                    })
-                  }
-                />
-              </div>
+              {(local.export.defaultFormat === "jpeg" ||
+                local.export.defaultFormat === "webp") && (
+                <div className="min-w-0 flex-1">
+                  <Slider
+                    compact
+                    label={
+                      local.export.defaultFormat === "webp"
+                        ? "WebP quality"
+                        : "JPEG quality"
+                    }
+                    value={local.export.jpegQuality}
+                    min={50}
+                    max={100}
+                    onChange={(v) =>
+                      setLocal({
+                        ...local,
+                        export: { ...local.export, jpegQuality: v },
+                      })
+                    }
+                  />
+                </div>
+              )}
             </div>
           </Section>
 
-          <label className="flex items-center gap-2 text-[12px]">
+          <label className="flex items-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-inset)] px-3 py-2.5 text-[12px]">
             <input
               type="checkbox"
               className="accent-[var(--color-accent)]"
@@ -183,7 +201,7 @@ export function SettingsModal({ open: isOpen, onClose }: SettingsModalProps) {
           </label>
         </div>
 
-        <div className="mt-4 flex justify-end gap-1.5">
+        <div className="mt-5 flex justify-end gap-1.5">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>

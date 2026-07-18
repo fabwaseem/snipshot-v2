@@ -27,14 +27,17 @@
   --color-danger: oklch(0.68 0.18 22);
   --color-success: oklch(0.72 0.14 155);
 
-  --radius-xs: 2px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 
   --space-panel: 10px;
   --space-section: 12px;
   --space-control: 6px;
+
+  --shadow-frost: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --shadow-frost-lg: 0 16px 48px rgba(0, 0, 0, 0.55);
 }
 
 * {
@@ -69,35 +72,68 @@ html.overlay-transparent #root {
   background: transparent !important;
 }
 
-/* ---------- Surfaces ---------- */
+/* ---------- Surfaces (frosted chrome) ---------- */
 
 .surface {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-/* Floating panel over the unified app background. */
-.panel {
-  background: var(--color-surface);
+  background: color-mix(in oklab, var(--color-surface) 95%, transparent);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow:
-    0 1px 0 oklch(1 0 0 / 0.04) inset,
-    0 8px 28px -12px oklch(0 0 0 / 0.65);
+  box-shadow: var(--shadow-frost);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Floating panel — sidebar, bars, dialogs */
+.panel {
+  background: color-mix(in oklab, var(--color-surface) 95%, transparent);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-frost);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .surface-2 {
   background: var(--color-surface-2);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
 }
 
 .inset {
   background: var(--color-inset);
   border: 1px solid oklch(1 0 0 / 0.04);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   box-shadow: inset 0 1px 2px oklch(0 0 0 / 0.35);
+}
+
+/* Bordered icon tile used across bars / pickers */
+.icon-tile {
+  display: inline-flex;
+  height: 2.25rem;
+  width: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+  transition: color 150ms, border-color 150ms, background 150ms;
+}
+
+.icon-tile:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+  color: var(--color-fg);
+}
+
+.icon-tile:disabled {
+  pointer-events: none;
+  opacity: 0.35;
+}
+
+.icon-tile[data-active="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
 }
 
 /* ---------- Checkerboard ---------- */

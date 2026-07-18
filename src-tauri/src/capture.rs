@@ -362,10 +362,10 @@ pub fn save_image_bytes(
     let bytes = STANDARD
         .decode(data_b64)
         .map_err(|e| CaptureError::Message(e.to_string()))?;
-    let img = image::load_from_memory(&bytes)
-        .map_err(|e| CaptureError::Message(e.to_string()))?;
 
     if format.eq_ignore_ascii_case("jpeg") || format.eq_ignore_ascii_case("jpg") {
+        let img = image::load_from_memory(&bytes)
+            .map_err(|e| CaptureError::Message(e.to_string()))?;
         let rgb = img.to_rgb8();
         let file = std::fs::File::create(path)
             .map_err(|e| CaptureError::Message(e.to_string()))?;
@@ -379,8 +379,8 @@ pub fn save_image_bytes(
             )
             .map_err(|e| CaptureError::Message(e.to_string()))?;
     } else {
-        img.save(path)
-            .map_err(|e| CaptureError::Message(e.to_string()))?;
+        // PNG / WebP — frontend already encoded; write bytes as-is.
+        std::fs::write(path, &bytes).map_err(|e| CaptureError::Message(e.to_string()))?;
     }
     Ok(())
 }

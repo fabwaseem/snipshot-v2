@@ -98,7 +98,7 @@ export function AnnotationToolbar() {
   }
 
   return (
-    <div className="surface flex flex-wrap items-center gap-1.5 px-1.5 py-1">
+    <div className="panel flex flex-wrap items-center gap-1.5 p-1.5">
       <ToggleGroup
         value={activeTool}
         onChange={setActiveTool}
@@ -109,9 +109,9 @@ export function AnnotationToolbar() {
         }))}
       />
 
-      <Divider className="mx-0.5 h-5 w-px self-center" />
+      <Divider className="mx-0.5 h-6 w-px self-center" />
 
-      <div className="flex items-center gap-0.5">
+      <div className="flex items-center gap-1">
         {COLORS.map((c) => (
           <button
             key={c}
@@ -119,7 +119,7 @@ export function AnnotationToolbar() {
             title={c}
             onClick={() => pickColor(c)}
             className={cn(
-              "h-4 w-4 rounded-[2px] border border-white/20 transition-transform hover:scale-110",
+              "h-5 w-5 rounded-[6px] border border-white/20 transition-transform hover:scale-110",
               strokeColor === c &&
                 "ring-1 ring-[var(--color-accent)] ring-offset-1 ring-offset-[var(--color-bg)]",
             )}
@@ -127,7 +127,7 @@ export function AnnotationToolbar() {
           />
         ))}
         <label
-          className="relative h-4 w-4 cursor-pointer overflow-hidden rounded-[2px] border border-white/20"
+          className="relative h-5 w-5 cursor-pointer overflow-hidden rounded-[6px] border border-white/20"
           title="Custom color"
           style={{
             background:
@@ -143,7 +143,7 @@ export function AnnotationToolbar() {
         </label>
       </div>
 
-      <Divider className="mx-0.5 h-5 w-px self-center" />
+      <Divider className="mx-0.5 h-6 w-px self-center" />
 
       <div className="w-24">
         <Slider
@@ -163,7 +163,7 @@ export function AnnotationToolbar() {
 
       {isText && (
         <>
-          <Divider className="mx-0.5 h-5 w-px self-center" />
+          <Divider className="mx-0.5 h-6 w-px self-center" />
           <label className="flex items-center gap-1 text-[10px] text-[var(--color-muted)]">
             Aa
             <input
@@ -178,7 +178,7 @@ export function AnnotationToolbar() {
                   updateAnnotation(selected.id, { fontSize: size });
                 }
               }}
-              className="no-spin inset h-6 w-10 rounded-[var(--radius-xs)] px-1 text-center font-mono text-[11px] outline-none"
+              className="no-spin inset h-7 w-11 rounded-[8px] px-1 text-center font-mono text-[11px] outline-none"
             />
           </label>
           <Button
@@ -188,7 +188,7 @@ export function AnnotationToolbar() {
             icon={TextB}
             iconActive={fontStyle.includes("bold")}
             onClick={() => pickFontStyle("bold")}
-            className={cn(fontStyle.includes("bold") && "bg-white/8 text-[var(--color-fg)]")}
+            className={cn(fontStyle.includes("bold") && "border-[var(--color-accent)] text-[var(--color-accent)]")}
           />
           <Button
             variant="ghost"
@@ -197,14 +197,14 @@ export function AnnotationToolbar() {
             icon={TextItalic}
             iconActive={fontStyle.includes("italic")}
             onClick={() => pickFontStyle("italic")}
-            className={cn(fontStyle.includes("italic") && "bg-white/8 text-[var(--color-fg)]")}
+            className={cn(fontStyle.includes("italic") && "border-[var(--color-accent)] text-[var(--color-accent)]")}
           />
         </>
       )}
 
       {isShape && selected && (
         <>
-          <Divider className="mx-0.5 h-5 w-px self-center" />
+          <Divider className="mx-0.5 h-6 w-px self-center" />
           <Button
             variant="ghost"
             size="icon-sm"
@@ -216,7 +216,7 @@ export function AnnotationToolbar() {
                 fillColor: selected.fillColor ? undefined : `${strokeColor}55`,
               })
             }
-            className={cn(selected.fillColor && "bg-white/8 text-[var(--color-fg)]")}
+            className={cn(selected.fillColor && "border-[var(--color-accent)] text-[var(--color-accent)]")}
           />
           {selected.type === "rectangle" && (
             <div className="w-20">
@@ -237,7 +237,7 @@ export function AnnotationToolbar() {
 
       {selected && (
         <>
-          <Divider className="mx-0.5 h-5 w-px self-center" />
+          <Divider className="mx-0.5 h-6 w-px self-center" />
           <div className="w-20">
             <Slider
               compact
@@ -254,7 +254,7 @@ export function AnnotationToolbar() {
         </>
       )}
 
-      <div className="ml-auto flex items-center gap-0.5">
+      <div className="ml-auto flex items-center gap-1">
         <Button
           variant="ghost"
           size="icon-sm"

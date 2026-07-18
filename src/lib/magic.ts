@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { dataUrlFromCapture } from "@/lib/utils";
-import { GRADIENT_CATEGORIES, IMAGE_CATEGORIES, SOLID_COLORS } from "@/lib/background";
+import {
+  GRADIENT_CATEGORIES,
+  IMAGE_CATEGORIES,
+  SOLID_COLORS,
+} from "@/lib/background";
 import {
   STYLE_COLOR_PRESETS,
   STYLE_CONTROLS,
@@ -162,7 +166,7 @@ export async function extractPalette(dataUrl: string): Promise<Hsl[]> {
     .filter((b) => b.w > 0)
     .map((b) => ({ h: b.h / b.w, s: b.s / b.w, l: b.l / b.w, w: b.w }))
     .sort((a, b) => b.w - a.w)
-    .slice(0, 6)
+    .slice(0, 4)
     .map(({ h, s, l }) => ({ h, s, l }));
 
   if (colors.length) return colors;
@@ -173,6 +177,7 @@ export async function extractPalette(dataUrl: string): Promise<Hsl[]> {
     { h: 210, s: 0.35, l: clamp01(meanL) },
     { h: 280, s: 0.28, l: clamp01(meanL * 0.7) },
     { h: 160, s: 0.3, l: clamp01(meanL * 1.1) },
+    { h: 30, s: 0.32, l: clamp01(meanL * 0.9) },
   ];
 }
 
@@ -181,6 +186,7 @@ function fallbackPalette(): Hsl[] {
     { h: 18, s: 0.85, l: 0.55 },
     { h: 330, s: 0.75, l: 0.5 },
     { h: 265, s: 0.7, l: 0.45 },
+    { h: 200, s: 0.55, l: 0.6 },
   ];
 }
 
@@ -213,6 +219,46 @@ function rangeInt(rng: () => number, min: number, max: number) {
 
 type Mood = "vivid" | "pastel" | "dark" | "muted" | "neon" | "mono" | "catalog";
 
+/** Random pick from From-image solids / gradients / meshes, biased by mood. */
+function pickMatchedBackground(
+  rng: () => number,
+  pack: MagicGradientPack,
+  mood: Mood,
+): string | null {
+  const { solids, gradients, meshes } = pack;
+  const all = [...gradients, ...meshes, ...solids];
+  if (!all.length) return null;
+
+  const roll = rng();
+
+  if (mood === "mono" || mood === "muted") {
+    if (solids.length && roll < 0.55) return pick(rng, solids);
+    if (gradients.length && roll < 0.88) return pick(rng, gradients);
+    if (meshes.length) return pick(rng, meshes);
+    return pick(rng, solids.length ? solids : all);
+  }
+
+  if (mood === "dark") {
+    if (meshes.length && roll < 0.4) return pick(rng, meshes);
+    if (gradients.length && roll < 0.85) return pick(rng, gradients);
+    if (solids.length) return pick(rng, solids);
+    return pick(rng, all);
+  }
+
+  if (mood === "pastel" || mood === "vivid" || mood === "neon") {
+    if (gradients.length && roll < 0.58) return pick(rng, gradients);
+    if (meshes.length && roll < 0.82) return pick(rng, meshes);
+    if (solids.length && roll < 0.94) return pick(rng, solids);
+    return pick(rng, all);
+  }
+
+  // catalog / default — even mix
+  if (gradients.length && roll < 0.5) return pick(rng, gradients);
+  if (meshes.length && roll < 0.75) return pick(rng, meshes);
+  if (solids.length && roll < 0.9) return pick(rng, solids);
+  return pick(rng, all);
+}
+
 function buildBackground(
   rng: () => number,
   palette: Hsl[],
@@ -222,8 +268,17 @@ function buildBackground(
   const p1 = palette[1] ?? { h: wrapHue(p0.h + 48), s: p0.s, l: p0.l };
   const p2 = palette[2] ?? { h: wrapHue(p0.h + 180), s: p0.s * 0.85, l: p0.l };
   const angle = Math.round(range(rng, 100, 160));
+  const pack = buildMagicGradientPack(palette.slice(0, 4));
 
   const c = (h: number, s: number, l: number) => hslCss(h, s, l);
+
+  // Prefer image-matched colors/gradients/meshes most of the time.
+  const matchedChance =
+    mood === "catalog" ? 0.42 : mood === "mono" ? 0.55 : 0.72;
+  if (rng() < matchedChance) {
+    const matched = pickMatchedBackground(rng, pack, mood);
+    if (matched) return matched;
+  }
 
   switch (mood) {
     case "pastel":
@@ -236,18 +291,23 @@ function buildBackground(
       return `linear-gradient(${angle}deg, ${c(p0.h, 0.95, 0.58)} 8%, ${c(p1.h, 0.9, 0.5)} 52%, ${c(p2.h, 0.88, 0.42)} 92%)`;
     case "mono": {
       const solidChance = rng();
-      if (solidChance < 0.35) return pick(rng, SOLID_COLORS);
+      if (solidChance < 0.4 && pack.solids.length) return pick(rng, pack.solids);
+      if (solidChance < 0.55) return pick(rng, SOLID_COLORS);
       const base = c(p0.h, 0.08, range(rng, 0.12, 0.22));
       const top = c(p0.h, 0.12, range(rng, 0.28, 0.4));
       return `linear-gradient(${angle}deg, ${top}, ${base})`;
     }
     case "catalog": {
-      // Mix in curated assets so surprises aren't only gradients.
+      // Mix curated assets + remaining matched picks so surprises stay varied.
       const roll = rng();
-      if (roll < 0.35 && ALL_IMAGE_URLS.length) {
+      if (roll < 0.22) {
+        const matched = pickMatchedBackground(rng, pack, mood);
+        if (matched) return matched;
+      }
+      if (roll < 0.45 && ALL_IMAGE_URLS.length) {
         return `url(${pick(rng, ALL_IMAGE_URLS)})`;
       }
-      if (roll < 0.7 && ALL_GRADIENTS.length) {
+      if (roll < 0.75 && ALL_GRADIENTS.length) {
         return pick(rng, ALL_GRADIENTS);
       }
       return `linear-gradient(${angle}deg, ${c(p0.h, clamp01(p0.s * 1.05), 0.55)}, ${c(p1.h, clamp01(p1.s), 0.42)})`;
@@ -287,7 +347,10 @@ function stylesForMood(mood: Mood, avgL: number): MockupStyle[] {
   return MOCKUP_STYLES;
 }
 
-function shadowForStyle(rng: () => number, style: MockupStyle): {
+function shadowForStyle(
+  rng: () => number,
+  style: MockupStyle,
+): {
   mode: ShadowMode;
   opacity: number;
   size: number;
@@ -325,6 +388,163 @@ function hslToHex(h: number, s: number, l: number): string {
       .padStart(2, "0");
   };
   return `#${f(0)}${f(8)}${f(4)}`;
+}
+
+/** CSS `rgb(r, g, b)` from HSL — used for magic palette swatches. */
+export function hslToRgbCss(c: Hsl): string {
+  const sat = clamp01(c.s);
+  const lit = clamp01(c.l);
+  const a = sat * Math.min(lit, 1 - lit);
+  const f = (n: number) => {
+    const k = (n + wrapHue(c.h) / 30) % 12;
+    return Math.round(255 * (lit - a * Math.max(Math.min(k - 3, 9 - k, 1), -1)));
+  };
+  return `rgb(${f(0)}, ${f(8)}, ${f(4)})`;
+}
+
+function mixHsl(a: Hsl, b: Hsl, t: number): Hsl {
+  // Shortest-path hue mix
+  let dh = b.h - a.h;
+  if (dh > 180) dh -= 360;
+  if (dh < -180) dh += 360;
+  return {
+    h: wrapHue(a.h + dh * t),
+    s: a.s + (b.s - a.s) * t,
+    l: a.l + (b.l - a.l) * t,
+  };
+}
+
+function lighten(c: Hsl, amount: number): Hsl {
+  return { ...c, l: clamp01(c.l + amount), s: clamp01(c.s * (1 - amount * 0.35)) };
+}
+
+function darken(c: Hsl, amount: number): Hsl {
+  return { ...c, l: clamp01(c.l - amount) };
+}
+
+export interface MagicGradientPack {
+  solids: string[];
+  gradients: string[];
+  meshes: string[];
+}
+
+/**
+ * Build solids + linear/radial + mesh gradients from an active palette
+ * (same recipe family as shots.so magic backpack).
+ */
+export function buildMagicGradientPack(palette: Hsl[]): MagicGradientPack {
+  if (!palette.length) return { solids: [], gradients: [], meshes: [] };
+
+  const colors = palette.slice(0, 5);
+  const rgb = colors.map(hslToRgbCss);
+  const c0 = colors[0]!;
+  const c1 = colors[1] ?? lighten(c0, 0.25);
+  const c2 = colors[2] ?? mixHsl(c0, c1, 0.5);
+  const r0 = rgb[0]!;
+  const r1 = rgb[1] ?? hslToRgbCss(c1);
+  const r2 = rgb[2] ?? hslToRgbCss(c2);
+  const white = "rgb(250, 250, 250)";
+  const nearWhite = "rgb(251, 251, 251)";
+
+  // Solids: selected colors + light/dark variants
+  const solids = [
+    ...new Set([
+      ...rgb,
+      ...colors.map((c) => hslToRgbCss(lighten(c, 0.12))),
+      ...colors.map((c) => hslToRgbCss(darken(c, 0.12))),
+      ...colors.map((c) => hslToRgbCss(lighten(c, 0.22))),
+      ...colors.map((c) => hslToRgbCss(darken(c, 0.22))),
+    ]),
+  ];
+
+  // Multi-stop fade of primary → lighter pinks (sample "to top" style)
+  const fadeStops = [0, 0.35, 0.7, 1.05, 1.4, 1.75].map((t, i) => {
+    const mixed = mixHsl(c0, lighten(c0, 0.35), Math.min(1, t / 1.75));
+    const lit = lighten(mixed, i * 0.04);
+    return `${hslToRgbCss(lit)} ${Math.round((i / 5) * 100)}%`;
+  });
+
+  const gradients: string[] = [
+    `linear-gradient(to top, ${fadeStops.join(", ")})`,
+    `radial-gradient(circle at 50% 115%, ${fadeStops.map((s, i) => s.replace(/\d+%$/, `${i * 15}%`)).join(", ")})`,
+    `linear-gradient(140deg, ${white} 25%, ${r0} 90%)`,
+    `linear-gradient(144deg, ${nearWhite} 20%, ${r2} 95%)`,
+    `radial-gradient(circle at 50% 100%, ${hslToRgbCss(lighten(c0, 0.12))} 5%, ${hslToRgbCss(darken(c0, 0.05))} 20%, black 70%)`,
+    `linear-gradient(135deg, ${r0} 0%, ${r1} 55%, ${r2} 100%)`,
+    `linear-gradient(160deg, ${r1} 10%, ${r0} 70%)`,
+    `linear-gradient(110deg, ${r2} 0%, ${r0} 50%, ${r1} 100%)`,
+    `radial-gradient(circle at 20% 20%, ${r1} 0%, ${r0} 55%, ${hslToRgbCss(darken(c0, 0.25))} 100%)`,
+    `radial-gradient(circle at 80% 10%, ${r2} 0%, transparent 45%), linear-gradient(160deg, ${r0}, ${hslToRgbCss(darken(c0, 0.2))})`,
+    `linear-gradient(45deg, ${r0}, ${white}, ${r1})`,
+    `linear-gradient(200deg, ${hslToRgbCss(darken(c0, 0.3))} 0%, ${r0} 40%, ${r2} 100%)`,
+  ];
+
+  // Pairwise blends when we have enough colors
+  for (let i = 0; i < colors.length; i++) {
+    for (let j = i + 1; j < colors.length; j++) {
+      const a = rgb[i]!;
+      const b = rgb[j]!;
+      gradients.push(`linear-gradient(${120 + i * 17 + j * 11}deg, ${a} 15%, ${b} 90%)`);
+      gradients.push(
+        `radial-gradient(circle at ${30 + i * 20}% ${70 - j * 15}%, ${a} 0%, ${b} 70%)`,
+      );
+    }
+  }
+
+  const meshes: string[] = [];
+  const positions = [
+    [[31, 77], [91, 12]],
+    [[33, 75], [70, 39]],
+    [[51, 86], [29, 9]],
+    [[61, 8], [74, 89]],
+    [[18, 22], [82, 68]],
+    [[45, 15], [55, 85]],
+    [[12, 60], [88, 40]],
+    [[70, 20], [25, 80]],
+  ] as const;
+
+  const meshBases = [r1, r0, r2, white, r0, r1, white, r2];
+  const meshPairs: [string, string][] = [
+    [r0, r2],
+    [r2, r0],
+    [white, r1],
+    [r1, r2],
+    [r0, r1],
+    [r2, r1],
+    [r0, r2],
+    [r2, r0],
+  ];
+
+  for (let i = 0; i < positions.length; i++) {
+    const [[x1, y1], [x2, y2]] = positions[i]!;
+    const [a, b] = meshPairs[i]!;
+    const base = meshBases[i]!;
+    // Color last so `background:` shorthand paints base under the radials.
+    meshes.push(
+      `radial-gradient(at ${x1}% ${y1}%, ${a} 0px, transparent 50%), radial-gradient(at ${x2}% ${y2}%, ${b} 0px, transparent 50%), ${base}`,
+    );
+  }
+
+  return {
+    solids,
+    gradients: [...new Set(gradients.filter(Boolean))],
+    meshes,
+  };
+}
+
+/** @deprecated mesh tokens no longer used — kept for callers. */
+export function parseMagicMesh(_token: string): {
+  backgroundColor: string;
+  backgroundImage: string;
+} | null {
+  return null;
+}
+
+/** Palette-matched gradient swatches for Surprise Me / legacy callers. */
+export function buildMatchedBackgrounds(palette: Hsl[]): string[] {
+  if (!palette.length) return [];
+  const pack = buildMagicGradientPack(palette);
+  return [...pack.gradients.slice(0, 4), ...pack.solids.slice(0, 2)];
 }
 
 function pickStyleColor(
@@ -478,7 +698,11 @@ export function generateSurpriseLook(
 
     // Frame roundness usually subtle; occasional punchy rounded frames.
     const frameRound =
-      rng() < 0.55 ? 0 : rng() < 0.75 ? rangeInt(rng, 8, 28) : rangeInt(rng, 32, 72);
+      rng() < 0.55
+        ? 0
+        : rng() < 0.75
+          ? rangeInt(rng, 8, 28)
+          : rangeInt(rng, 32, 72);
 
     const scene =
       mood === "mono" || mood === "muted"
@@ -511,7 +735,9 @@ export function generateSurpriseLook(
       bgBlur: rng() < 0.35 ? rangeInt(rng, 8, 45) : 0,
       scene,
       sceneShadowId:
-        scene === "shadow" ? pick(rng, [...SHADOW_SCENE_IDS]) : DEFAULT_SHADOW_SCENE_ID,
+        scene === "shadow"
+          ? pick(rng, [...SHADOW_SCENE_IDS])
+          : DEFAULT_SHADOW_SCENE_ID,
       sceneShadowOpacity:
         scene === "shadow"
           ? rangeInt(rng, 35, 70)
@@ -559,15 +785,6 @@ export function generateSurpriseLook(
   };
 }
 
-/** Palette-matched gradient swatches for the Frame tab. */
-export function buildMatchedBackgrounds(palette: Hsl[]): string[] {
-  if (!palette.length) return [];
-  const moods: Mood[] = ["vivid", "pastel", "dark", "neon", "muted", "vivid"];
-  return moods.map((mood, i) =>
-    buildBackground(mulberry32(i * 1337 + 1), palette, mood),
-  );
-}
-
 /** @deprecated use buildMatchedBackgrounds */
 export const buildMagicBackgrounds = buildMatchedBackgrounds;
 
@@ -598,8 +815,8 @@ export function useImagePalette(screenshot: CaptureResult | null): Hsl[] {
     let cancelled = false;
     let promise = paletteCache.get(screenshot);
     if (!promise) {
-      promise = extractPalette(dataUrlFromCapture(screenshot.data)).catch(
-        () => fallbackPalette(),
+      promise = extractPalette(dataUrlFromCapture(screenshot.data)).catch(() =>
+        fallbackPalette(),
       );
       paletteCache.set(screenshot, promise);
     }

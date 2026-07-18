@@ -7,6 +7,7 @@ import { notify } from "@/lib/toast";
 import { useAppStore } from "@/stores/app";
 import { useEditorStore } from "@/stores/editor";
 import type { WindowInfo } from "@/types";
+import { cn } from "@/lib/utils";
 
 export function WindowPicker() {
   const setView = useAppStore((s) => s.setView);
@@ -61,59 +62,84 @@ export function WindowPicker() {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 border-b border-[var(--color-border)] px-3 py-2">
+    <div className="flex h-full flex-col px-3 pb-3">
+      <div className="panel mb-3 flex items-center gap-2.5 p-2">
         <Button
           variant="ghost"
-          size="sm"
+          size="icon-sm"
           icon={ArrowLeft}
+          title="Back"
           onClick={() => setView("home")}
-        >
-          Back
-        </Button>
-        <div>
-          <div className="text-[13px] font-semibold">Capture window</div>
+        />
+        <div className="min-w-0">
+          <div className="text-[13px] font-semibold tracking-tight">
+            Capture window
+          </div>
           <div className="text-[11px] text-[var(--color-muted)]">
             Choose a visible window
           </div>
         </div>
       </div>
 
-      <div className="flex-1 overflow-auto p-3">
+      <div className="min-h-0 flex-1 overflow-auto">
         {loading ? (
           <div className="flex h-36 items-center justify-center gap-2 text-[12px] text-[var(--color-muted)]">
-            <PhIcon icon={CircleNotch} size={14} className="animate-spin" active />
+            <PhIcon icon={CircleNotch} size={16} className="animate-spin" active />
             Scanning windows…
           </div>
         ) : windows.length === 0 ? (
-          <div className="flex h-36 items-center justify-center text-[13px] text-[var(--color-muted)]">
+          <div className="panel flex h-36 items-center justify-center text-[13px] text-[var(--color-muted)]">
             No capturable windows found
           </div>
         ) : (
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {windows.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                disabled={capturing !== null}
-                onClick={() => capture(w.id)}
-                className="surface flex items-start gap-2.5 p-2.5 text-left transition-colors hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-2)] disabled:opacity-50"
-              >
-                <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-                  {capturing === w.id ? (
-                    <PhIcon icon={CircleNotch} size={14} className="animate-spin" active />
-                  ) : (
-                    <PhIcon icon={Browser} size={14} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            {windows.map((w) => {
+              const busy = capturing === w.id;
+              return (
+                <button
+                  key={w.id}
+                  type="button"
+                  disabled={capturing !== null}
+                  onClick={() => capture(w.id)}
+                  className={cn(
+                    "group flex items-start gap-3 p-3 text-left transition-all duration-150",
+                    "rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)]/95",
+                    "shadow-[0_12px_40px_rgba(0,0,0,0.3)] backdrop-blur-md",
+                    "hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-2)]/95",
+                    "active:scale-[0.99]",
+                    "disabled:opacity-50",
                   )}
-                </div>
-                <div className="min-w-0">
-                  <div className="truncate text-[12px] font-medium">{w.title}</div>
-                  <div className="mt-0.5 truncate text-[10px] text-[var(--color-faint)]">
-                    {w.appName || "App"} · {w.width}×{w.height}
+                >
+                  <div
+                    className={cn(
+                      "mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border transition-colors",
+                      busy
+                        ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
+                        : "border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-muted)]",
+                    )}
+                  >
+                    {busy ? (
+                      <PhIcon
+                        icon={CircleNotch}
+                        size={18}
+                        className="animate-spin"
+                        active
+                      />
+                    ) : (
+                      <PhIcon icon={Browser} size={18} />
+                    )}
                   </div>
-                </div>
-              </button>
-            ))}
+                  <div className="min-w-0 pt-0.5">
+                    <div className="truncate text-[13px] font-semibold tracking-tight">
+                      {busy ? "Capturing…" : w.title}
+                    </div>
+                    <div className="mt-1 truncate text-[11px] text-[var(--color-faint)]">
+                      {w.appName || "App"} · {w.width}×{w.height}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

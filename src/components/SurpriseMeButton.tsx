@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { DiceFive, Sparkle } from "@phosphor-icons/react";
+import { CircleNotch, DiceFive, Sparkle } from "@phosphor-icons/react";
 import { PhIcon } from "@/components/ui/icon";
 import {
   generateSurpriseLook,
@@ -43,7 +43,7 @@ function applySurpriseLook(look: SurpriseLook) {
 }
 
 /**
- * Floating accent control — rolls a fresh mockup look from the shot palette.
+ * Accent control matching the Export pill — rolls a look from the shot palette.
  */
 export function SurpriseMeButton({ className }: { className?: string }) {
   const screenshot = useAppStore((s) => s.screenshot);
@@ -84,57 +84,47 @@ export function SurpriseMeButton({ className }: { className?: string }) {
           : "Reading colors…"
       }
       className={cn(
-        "group relative flex h-9 items-center gap-2 overflow-hidden rounded-full pl-1.5 pr-3.5",
-        "border border-[var(--color-accent)]/35 bg-[var(--color-surface)]",
-        "shadow-[0_8px_28px_-10px_rgba(0,0,0,0.65),0_0_0_1px_oklch(0.72_0.155_72_/_0.12)]",
-        "transition-all duration-200",
-        "hover:border-[var(--color-accent)]/60 hover:bg-[var(--color-surface-2)]",
-        "hover:shadow-[0_10px_32px_-8px_rgba(0,0,0,0.7),0_0_24px_-6px_oklch(0.72_0.155_72_/_0.35)]",
-        "active:scale-[0.98]",
-        "disabled:pointer-events-none disabled:opacity-45",
-        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-accent)]",
+        "group flex min-w-[132px] items-center gap-2.5 rounded-[10px] px-3.5 py-2 text-left transition-all duration-150",
+        "bg-[var(--color-accent)] text-[var(--color-accent-ink)]",
+        "hover:brightness-110 active:scale-[0.98]",
+        "disabled:pointer-events-none disabled:opacity-55",
+        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-accent-ink)]/40",
         className,
       )}
     >
-      {/* Soft accent wash */}
       <span
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-80 transition-opacity group-hover:opacity-100"
-        style={{
-          background: `
-            radial-gradient(ellipse 80% 120% at 12% 50%, oklch(0.72 0.155 72 / 0.22), transparent 55%),
-            linear-gradient(105deg, oklch(0.72 0.155 72 / 0.08), transparent 55%)
-          `,
-        }}
-      />
-
-      <span
-        className="relative flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/15"
-        style={{ background: preview }}
+        className="relative flex h-[18px] w-[18px] shrink-0 items-center justify-center overflow-hidden rounded-full"
+        style={{ background: ready ? preview : "transparent" }}
       >
-        <span
-          className="inline-flex transition-transform duration-500 ease-out"
-          style={{ transform: `rotate(${spin * 90}deg)` }}
-        >
+        {busy ? (
           <PhIcon
-            icon={DiceFive}
+            icon={CircleNotch}
             active
-            size={13}
-            className="text-[var(--color-accent-ink)] drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]"
+            size={16}
+            className="animate-spin"
           />
-        </span>
+        ) : ready ? (
+          <span
+            className="inline-flex transition-transform duration-500 ease-out"
+            style={{ transform: `rotate(${spin * 90}deg)` }}
+          >
+            <PhIcon
+              icon={DiceFive}
+              active
+              size={13}
+              className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+            />
+          </span>
+        ) : (
+          <PhIcon icon={Sparkle} active size={14} />
+        )}
       </span>
 
-      <span className="relative flex flex-col items-start leading-tight">
-        <span className="flex items-center gap-1 text-[12px] font-semibold tracking-tight text-[var(--color-fg)]">
-          Surprise
-          <PhIcon
-            icon={Sparkle}
-            size={11}
-            className="text-[var(--color-accent)] opacity-80"
-          />
+      <span className="flex min-w-0 flex-col leading-none">
+        <span className="text-[13px] font-semibold tracking-tight">
+          {busy ? "Rolling…" : "Surprise"}
         </span>
-        <span className="text-[9px] font-medium uppercase tracking-[0.12em] text-[var(--color-muted)]">
+        <span className="mt-1 text-[10px] font-medium opacity-70">
           {ready ? "New look" : "Reading…"}
         </span>
       </span>

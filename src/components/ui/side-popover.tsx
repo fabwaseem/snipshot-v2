@@ -117,7 +117,8 @@ export function SidePopover({
     <div
       ref={menuRef}
       className={cn(
-        "surface fixed z-[99999] overflow-hidden shadow-xl will-change-[opacity,transform]",
+        "frost fixed z-[99999] overflow-hidden will-change-[opacity,transform]",
+        "rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)]/95 shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop-blur-md",
         className,
       )}
       style={{

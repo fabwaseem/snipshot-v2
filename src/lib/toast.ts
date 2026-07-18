@@ -1,7 +1,7 @@
 import toast from "react-hot-toast";
 
 const base =
-  "surface !rounded-[var(--radius-sm)] !bg-[var(--color-surface)] !text-[var(--color-fg)] !border-[var(--color-border)] !text-[12px] !shadow-lg";
+  "!rounded-[14px] !border !border-[var(--color-border)] !bg-[var(--color-surface)]/95 !text-[var(--color-fg)] !text-[12px] !shadow-[0_12px_40px_rgba(0,0,0,0.45)] !backdrop-blur-md";
 
 export const notify = {
   success: (msg: string, id?: string) =>

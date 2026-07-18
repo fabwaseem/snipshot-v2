@@ -5,14 +5,14 @@ import { cn } from "@/lib/utils";
 import { PhIcon, type PhIconComponent } from "@/components/ui/icon";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-accent)] disabled:pointer-events-none disabled:opacity-40",
+  "group inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] text-[12px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-accent)] disabled:pointer-events-none disabled:opacity-40 active:scale-[0.98]",
   {
     variants: {
       variant: {
         default:
           "bg-[var(--color-accent)] text-[var(--color-accent-ink)] hover:brightness-110",
         secondary:
-          "bg-[var(--color-surface-2)] text-[var(--color-fg)] border border-[var(--color-border)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface)]",
+          "border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-fg)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface)]",
         ghost:
           "text-[var(--color-muted)] hover:bg-white/6 hover:text-[var(--color-fg)]",
         danger:
@@ -21,13 +21,27 @@ const buttonVariants = cva(
           "bg-[var(--color-accent-soft)] text-[var(--color-accent)] hover:bg-[var(--color-accent)]/25",
       },
       size: {
-        default: "h-7 px-2.5",
-        sm: "h-6 px-2 text-[11px]",
-        lg: "h-8 px-3 text-[13px]",
-        icon: "h-7 w-7",
-        "icon-sm": "h-6 w-6",
+        default: "h-8 px-3",
+        sm: "h-7 px-2.5 text-[11px]",
+        lg: "h-10 px-3.5 text-[13px]",
+        icon: "h-9 w-9",
+        "icon-sm": "h-8 w-8",
       },
     },
+    compoundVariants: [
+      {
+        variant: "ghost",
+        size: "icon",
+        class:
+          "border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-fg)]",
+      },
+      {
+        variant: "ghost",
+        size: "icon-sm",
+        class:
+          "border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-fg)]",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
@@ -69,7 +83,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           <PhIcon
             icon={icon}
             active={iconActive}
-            size={iconOnly ? 15 : 14}
+            size={iconOnly ? 16 : 14}
           />
         )}
         {children}

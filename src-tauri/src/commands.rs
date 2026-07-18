@@ -435,6 +435,8 @@ pub fn quick_save_image(
     let fmt = format.unwrap_or_else(|| "png".into());
     let ext = if fmt.eq_ignore_ascii_case("jpeg") || fmt.eq_ignore_ascii_case("jpg") {
         "jpg"
+    } else if fmt.eq_ignore_ascii_case("webp") {
+        "webp"
     } else {
         "png"
     };

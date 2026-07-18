@@ -1,8 +1,4 @@
-import {
-  useState,
-  type ComponentType,
-  type SVGProps,
-} from "react";
+import type { ComponentType, SVGProps } from "react";
 import type { IconProps, IconWeight } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
@@ -10,7 +6,7 @@ export type PhIconComponent = ComponentType<IconProps>;
 
 interface PhIconProps extends Omit<IconProps, "weight"> {
   icon: PhIconComponent;
-  /** Force fill (active / selected). Hover also fills unless disabled. */
+  /** Force fill (active / selected). Parent `.group` hover also fills. */
   active?: boolean;
   weight?: IconWeight;
   size?: number;
@@ -18,8 +14,8 @@ interface PhIconProps extends Omit<IconProps, "weight"> {
 }
 
 /**
- * Phosphor icon that uses `fill` on active and hover, `regular` otherwise.
- * Drop this in toolbars, tabs, and toggles so weight conveys state.
+ * Phosphor icon that uses `fill` when active, or when a parent with
+ * `group` is hovered / focus-visible. Hover the button — not just the SVG.
  */
 export function PhIcon({
   icon: Icon,
@@ -27,28 +23,38 @@ export function PhIcon({
   weight = "regular",
   size = 16,
   className,
-  onMouseEnter,
-  onMouseLeave,
   ...rest
 }: PhIconProps) {
-  const [hovered, setHovered] = useState(false);
-  const resolved: IconWeight = active || hovered ? "fill" : weight;
+  if (active) {
+    return (
+      <Icon
+        size={size}
+        weight="fill"
+        className={cn("shrink-0", className)}
+        {...rest}
+      />
+    );
+  }
 
   return (
-    <Icon
-      size={size}
-      weight={resolved}
-      className={cn("shrink-0", className)}
-      onMouseEnter={(e) => {
-        setHovered(true);
-        onMouseEnter?.(e);
-      }}
-      onMouseLeave={(e) => {
-        setHovered(false);
-        onMouseLeave?.(e);
-      }}
-      {...rest}
-    />
+    <span
+      className={cn("relative inline-flex shrink-0", className)}
+      style={{ width: size, height: size }}
+      aria-hidden
+    >
+      <Icon
+        size={size}
+        weight={weight}
+        className="transition-opacity duration-100 group-hover:opacity-0 group-focus-visible:opacity-0"
+        {...rest}
+      />
+      <Icon
+        size={size}
+        weight="fill"
+        className="pointer-events-none absolute left-0 top-0 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100"
+        {...rest}
+      />
+    </span>
   );
 }
 

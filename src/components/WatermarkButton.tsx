@@ -81,7 +81,7 @@ function PositionGrid({
   onChange: (p: WatermarkPosition) => void;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-0.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-inset)] p-1">
+    <div className="grid grid-cols-3 gap-0.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-inset)] p-1">
       {WATERMARK_POSITIONS.map((pos) => {
         const active = value === pos;
         return (
@@ -91,7 +91,7 @@ function PositionGrid({
             title={pos}
             onClick={() => onChange(pos)}
             className={cn(
-              "flex aspect-square items-center justify-center rounded-[2px] transition-colors",
+              "flex aspect-square items-center justify-center rounded-[6px] transition-colors",
               active
                 ? "bg-[var(--color-accent)]/25"
                 : "hover:bg-white/6",
@@ -163,7 +163,7 @@ export function WatermarkButton() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "group w-full overflow-hidden rounded-[var(--radius-sm)] border text-left transition-colors",
+          "group w-full overflow-hidden rounded-[10px] border text-left transition-colors",
           active || open
             ? "border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]"
             : "border-[var(--color-border)] hover:border-[var(--color-border-strong)]",
@@ -205,7 +205,7 @@ export function WatermarkButton() {
             <div className="space-y-4 p-2.5">
               {/* Layout carousel */}
               <div className="space-y-1.5">
-                <div className="relative overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-inset)]">
+                <div className="relative overflow-hidden rounded-[10px] border border-[var(--color-border)] bg-[var(--color-inset)]">
                   <div
                     className="relative bg-gradient-to-br from-[#3a4258] to-[#161a26]"
                     style={{ aspectRatio: "3 / 1" }}

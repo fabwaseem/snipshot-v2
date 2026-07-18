@@ -7,7 +7,6 @@ import {
   CircleNotch,
   Keyboard,
 } from "@phosphor-icons/react";
-import { Button } from "@/components/ui/button";
 import { PhIcon, type PhIconComponent } from "@/components/ui/icon";
 import { api } from "@/lib/api";
 import { notify } from "@/lib/toast";
@@ -58,6 +57,7 @@ export function CaptureHome({
 }: CaptureHomeProps) {
   const [busy, setBusy] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
 
   async function run(id: "fullscreen" | "region" | "window") {
     setBusy(id);
@@ -73,6 +73,18 @@ export function CaptureHome({
     }
   }
 
+  async function importImage() {
+    if (busy || importing) return;
+    setImporting(true);
+    try {
+      await onImport();
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  const locked = !!busy || importing;
+
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 pb-12">
       <div className="mb-8 max-w-md text-center">
@@ -87,6 +99,7 @@ export function CaptureHome({
         </p>
       </div>
 
+      {/* Mode cards — same frosted chrome as export / top bar */}
       <div className="grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-3">
         {actions.map((a) => {
           const loading = busy === a.id;
@@ -95,31 +108,47 @@ export function CaptureHome({
             <button
               key={a.id}
               type="button"
-              disabled={!!busy}
+              disabled={locked}
               onClick={() => run(a.id)}
               onMouseEnter={() => setHovered(a.id)}
               onMouseLeave={() => setHovered(null)}
               className={cn(
-                "surface group relative flex flex-col items-start gap-3 p-3.5 text-left transition-colors",
-                "hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-2)]",
-                "disabled:opacity-50",
+                "group relative flex flex-col items-start gap-3.5 p-3.5 text-left transition-all duration-150",
+                "panel hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-2)]/95",
+                "active:scale-[0.985]",
+                "disabled:pointer-events-none disabled:opacity-50",
+                "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-accent)]",
               )}
             >
-              <div className="flex w-full items-center justify-between">
-                <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+              <div className="flex w-full items-center justify-between gap-2">
+                <div
+                  className={cn(
+                    "flex h-11 w-11 items-center justify-center rounded-[10px] border transition-colors",
+                    isHover || loading
+                      ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
+                      : "border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-muted)]",
+                  )}
+                >
                   {loading ? (
-                    <PhIcon icon={CircleNotch} size={16} className="animate-spin" active />
+                    <PhIcon
+                      icon={CircleNotch}
+                      size={18}
+                      className="animate-spin"
+                      active
+                    />
                   ) : (
-                    <PhIcon icon={a.icon} active={isHover} size={16} />
+                    <PhIcon icon={a.icon} active={isHover} size={18} />
                   )}
                 </div>
-                <span className="font-mono text-[9px] text-[var(--color-faint)]">
+                <span className="rounded-[6px] border border-[var(--color-border)] bg-[var(--color-inset)] px-1.5 py-0.5 font-mono text-[9px] tabular-nums text-[var(--color-faint)]">
                   {a.hint}
                 </span>
               </div>
               <div>
-                <div className="text-[13px] font-semibold">{a.title}</div>
-                <div className="mt-0.5 text-[11px] text-[var(--color-muted)]">
+                <div className="text-[13px] font-semibold tracking-tight text-[var(--color-fg)]">
+                  {loading ? "Capturing…" : a.title}
+                </div>
+                <div className="mt-1 text-[11px] leading-snug text-[var(--color-muted)]">
                   {a.desc}
                 </div>
               </div>
@@ -128,22 +157,45 @@ export function CaptureHome({
         })}
       </div>
 
-      <div className="mt-6 flex items-center gap-1.5 text-[11px] text-[var(--color-faint)]">
-        <PhIcon icon={Keyboard} size={13} />
-        Hotkeys work while Snipshot is in the tray
-      </div>
+      {/* Footer actions — pill bar language */}
+      <div className="mt-6 flex flex-col items-center gap-3">
+        <div className="flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)]/80 px-3 py-1.5 text-[11px] text-[var(--color-faint)] shadow-[0_8px_24px_rgba(0,0,0,0.25)] backdrop-blur-md">
+          <PhIcon icon={Keyboard} size={13} />
+          Hotkeys work while Snipshot is in the tray
+        </div>
 
-      <div className="mt-4 flex items-center gap-1.5">
-        <Button
-          variant="secondary"
-          size="lg"
-          disabled={!!busy}
-          icon={ImageSquare}
+        <button
+          type="button"
+          disabled={locked}
           title="Open an image (Ctrl+O)"
-          onClick={() => void onImport()}
+          onClick={() => void importImage()}
+          className={cn(
+            "group flex min-w-[148px] items-center justify-center gap-2.5 rounded-[10px] px-4 py-2.5 transition-all duration-150",
+            "bg-[var(--color-accent)] text-[var(--color-accent-ink)]",
+            "hover:brightness-110 active:scale-[0.98]",
+            "disabled:pointer-events-none disabled:opacity-55",
+            "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-accent)]",
+          )}
         >
-          Open image
-        </Button>
+          {importing ? (
+            <PhIcon
+              icon={CircleNotch}
+              size={18}
+              className="animate-spin"
+              active
+            />
+          ) : (
+            <PhIcon icon={ImageSquare} size={18} active />
+          )}
+          <span className="flex flex-col items-start leading-none">
+            <span className="text-[13px] font-semibold tracking-tight">
+              {importing ? "Opening…" : "Open image"}
+            </span>
+            <span className="mt-1 text-[10px] font-medium opacity-70">
+              Ctrl+O
+            </span>
+          </span>
+        </button>
       </div>
     </div>
   );

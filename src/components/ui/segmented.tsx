@@ -39,8 +39,8 @@ export function Segmented<T extends string>({
             type="button"
             onClick={() => onChange(o.id)}
             className={cn(
-              "flex flex-col items-center justify-center gap-0.5 rounded-[var(--radius-xs)] transition-colors duration-100",
-              size === "sm" ? "min-h-7 px-1 py-1" : "min-h-11 px-1 py-1.5",
+              "group flex flex-col items-center justify-center gap-0.5 rounded-[8px] transition-colors duration-100",
+              size === "sm" ? "min-h-8 px-1 py-1" : "min-h-11 px-1 py-1.5",
               active
                 ? "bg-[var(--color-surface-2)] text-[var(--color-fg)]"
                 : "text-[var(--color-muted)] hover:bg-white/4 hover:text-[var(--color-fg)]",
@@ -82,7 +82,7 @@ export function ToggleGroup<T extends string>({
   grow?: boolean;
 }) {
   return (
-    <div className={cn("inset flex gap-0.5 p-0.5", grow && "w-full", className)}>
+    <div className={cn("inset flex gap-0.5 p-1", grow && "w-full", className)}>
       {options.map((o) => {
         const active = o.id === value;
         return (
@@ -92,15 +92,15 @@ export function ToggleGroup<T extends string>({
             title={o.title ?? o.label}
             onClick={() => onChange(o.id)}
             className={cn(
-              "flex h-6 min-w-6 items-center justify-center rounded-[var(--radius-xs)] px-1.5 text-[10px] font-semibold transition-colors duration-100",
-              grow && "min-h-7 flex-1",
+              "group flex h-8 min-w-8 items-center justify-center rounded-[8px] px-2 text-[11px] font-semibold transition-colors duration-100",
+              grow && "min-h-8 flex-1",
               active
                 ? "bg-[var(--color-accent)] text-[var(--color-accent-ink)]"
                 : "text-[var(--color-muted)] hover:bg-white/6 hover:text-[var(--color-fg)]",
             )}
           >
             {o.icon ? (
-              <PhIcon icon={o.icon} active={active} size={14} />
+              <PhIcon icon={o.icon} active={active} size={15} />
             ) : (
               o.label
             )}

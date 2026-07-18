@@ -3,7 +3,13 @@ export type BackgroundType = "transparent" | "solid" | "gradient" | "image";
 export function detectBackgroundType(value: string): BackgroundType {
   if (value === "transparent") return "transparent";
   if (value.startsWith("url(")) return "image";
-  if (value.startsWith("linear-gradient")) return "gradient";
+  if (
+    value.includes("linear-gradient(") ||
+    value.includes("radial-gradient(") ||
+    value.includes("conic-gradient(")
+  ) {
+    return "gradient";
+  }
   return "solid";
 }
 

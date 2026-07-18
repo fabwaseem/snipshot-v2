@@ -1,9 +1,10 @@
 import { toCanvas } from "html-to-image";
+import type { ExportFormat } from "@/types";
 
 interface ExportOptions {
   /** Output multiplier relative to the true frame size (1 = native). */
   scale?: number;
-  format?: "png" | "jpeg";
+  format?: ExportFormat;
   jpegQuality?: number;
 }
 
@@ -21,16 +22,20 @@ export async function frameToBase64(
   node: HTMLElement,
   { scale = 1, format = "png", jpegQuality = 95 }: ExportOptions = {},
 ): Promise<string> {
+  const opaque = format === "jpeg" || format === "webp";
   const canvas = await toCanvas(node, {
     pixelRatio: scale,
     filter: exportFilter,
     includeQueryParams: true,
-    backgroundColor: format === "jpeg" ? "#ffffff" : undefined,
+    backgroundColor: opaque ? "#ffffff" : undefined,
     style: { transform: "none" },
   });
+  const q = jpegQuality / 100;
   const dataUrl =
     format === "jpeg"
-      ? canvas.toDataURL("image/jpeg", jpegQuality / 100)
-      : canvas.toDataURL("image/png");
+      ? canvas.toDataURL("image/jpeg", q)
+      : format === "webp"
+        ? canvas.toDataURL("image/webp", q)
+        : canvas.toDataURL("image/png");
   return dataUrl.split(",")[1];
 }

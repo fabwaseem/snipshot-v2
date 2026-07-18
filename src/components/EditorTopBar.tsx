@@ -4,10 +4,8 @@ import {
   ArrowCounterClockwise,
   ArrowsInSimple,
   ArrowsOutSimple,
-  ChatCircleDots,
-  Gauge,
+  ArrowUUpLeft,
 } from "@phosphor-icons/react";
-import { Button } from "@/components/ui/button";
 import { PhIcon } from "@/components/ui/icon";
 import { SurpriseMeButton } from "@/components/SurpriseMeButton";
 import { cn } from "@/lib/utils";
@@ -18,6 +16,11 @@ interface EditorTopBarProps {
   onPreviewModeChange: (v: boolean) => void;
   onStartOver: () => void;
 }
+
+const barShell = "panel relative flex items-center gap-1.5 p-1.5";
+
+const iconBtn =
+  "group flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-muted)] transition-colors hover:border-[var(--color-border-strong)] hover:text-[var(--color-fg)] disabled:pointer-events-none disabled:opacity-35";
 
 export function EditorTopBar({
   previewMode,
@@ -41,7 +44,6 @@ export function EditorTopBar({
       if (el && !el.contains(e.target as Node)) setConfirming(false);
     }
     window.addEventListener("keydown", onKey);
-    // Capture so we close before other UI handles the click.
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => {
       window.removeEventListener("keydown", onKey);
@@ -49,16 +51,19 @@ export function EditorTopBar({
     };
   }, [confirming]);
 
-  // Immersive preview: only the exit control.
   if (previewMode) {
     return (
-      <div className="pointer-events-none absolute inset-x-0 top-2 z-30 flex justify-center px-2">
+      <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-3">
         <button
           type="button"
           onClick={() => onPreviewModeChange(false)}
-          className="pointer-events-auto panel flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-[var(--color-fg)] transition-colors hover:bg-[var(--color-surface-2)]"
+          className={cn(
+            "pointer-events-auto group",
+            barShell,
+            "gap-2 px-3.5 py-2 text-[13px] font-semibold tracking-tight text-[var(--color-fg)] transition-colors hover:bg-[var(--color-surface-2)]",
+          )}
         >
-          <PhIcon icon={ArrowsInSimple} size={14} />
+          <PhIcon icon={ArrowsInSimple} size={18} />
           Exit Preview
         </button>
       </div>
@@ -66,14 +71,14 @@ export function EditorTopBar({
   }
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-2 z-30 flex items-start justify-center gap-2 px-2">
+    <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex items-start justify-center gap-2 px-3">
       <div
         ref={panelRef}
         className={cn(
-          "pointer-events-auto panel overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "pointer-events-auto overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
           confirming
-            ? "w-[min(100%,280px)] rounded-[20px] p-5 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.75)]"
-            : "flex h-9 w-auto items-center gap-0.5 rounded-full px-1",
+            ? "panel w-[min(100%,280px)] p-5"
+            : barShell,
         )}
       >
         {confirming ? (
@@ -90,7 +95,7 @@ export function EditorTopBar({
               <button
                 type="button"
                 onClick={() => setConfirming(false)}
-                className="h-8 flex-1 rounded-full bg-[var(--color-surface-2)] text-[12px] font-medium text-[var(--color-fg)] transition-colors hover:bg-white/10"
+                className="h-9 flex-1 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[12px] font-medium text-[var(--color-fg)] transition-colors hover:border-[var(--color-border-strong)]"
               >
                 Cancel
               </button>
@@ -100,7 +105,7 @@ export function EditorTopBar({
                   setConfirming(false);
                   onStartOver();
                 }}
-                className="h-8 flex-1 rounded-full bg-[var(--color-fg)] text-[12px] font-semibold text-[var(--color-bg)] transition-opacity hover:opacity-90"
+                className="h-9 flex-1 rounded-[10px] bg-[var(--color-accent)] text-[12px] font-semibold text-[var(--color-accent-ink)] transition-all hover:brightness-110"
               >
                 Start Over
               </button>
@@ -108,66 +113,52 @@ export function EditorTopBar({
           </div>
         ) : (
           <>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              icon={ArrowCounterClockwise}
-              disabled={!canUndo}
-              title="Undo (Ctrl+Z)"
-              onClick={undo}
-              className="rounded-full"
-            />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              icon={ArrowClockwise}
-              disabled={!canRedo}
-              title="Redo (Ctrl+Shift+Z)"
-              onClick={redo}
-              className="rounded-full"
-            />
+            <SurpriseMeButton />
+
+            <div className="mx-0.5 h-7 w-px shrink-0 bg-[var(--color-border)]" />
 
             <button
               type="button"
-              onClick={() => setConfirming(true)}
-              className="mx-0.5 h-7 rounded-full bg-[var(--color-surface-2)] px-3 text-[12px] font-medium text-[var(--color-fg)] transition-colors hover:bg-white/10"
+              title="Undo (Ctrl+Z)"
+              disabled={!canUndo}
+              onClick={undo}
+              className={iconBtn}
             >
-              Start Over
+              <PhIcon icon={ArrowCounterClockwise} size={18} />
+            </button>
+            <button
+              type="button"
+              title="Redo (Ctrl+Shift+Z)"
+              disabled={!canRedo}
+              onClick={redo}
+              className={iconBtn}
+            >
+              <PhIcon icon={ArrowClockwise} size={18} />
             </button>
 
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              icon={ArrowsOutSimple}
+            <button
+              type="button"
               title="Preview"
               onClick={() => onPreviewModeChange(true)}
-              className="rounded-full"
-            />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              icon={ChatCircleDots}
-              title="Feedback"
-              className="rounded-full"
-              disabled
-            />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              icon={Gauge}
-              title="Coming soon"
-              className="rounded-full"
-              disabled
-            />
+              className={iconBtn}
+            >
+              <PhIcon icon={ArrowsOutSimple} size={18} />
+            </button>
+
+            <button
+              type="button"
+              title="Start over"
+              onClick={() => setConfirming(true)}
+              className={cn(
+                iconBtn,
+                "hover:border-[var(--color-danger)]/40 hover:text-[var(--color-danger)]",
+              )}
+            >
+              <PhIcon icon={ArrowUUpLeft} size={18} />
+            </button>
           </>
         )}
       </div>
-
-      {!confirming && (
-        <div className="pointer-events-auto">
-          <SurpriseMeButton />
-        </div>
-      )}
     </div>
   );
 }

@@ -43,7 +43,7 @@ export function SwatchGrid({
 
   return (
     <div
-      className="grid gap-1"
+      className="grid gap-1.5"
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
     >
       {visible.map((item, i) => (
@@ -52,7 +52,7 @@ export function SwatchGrid({
           type="button"
           onClick={() => onSelect(item)}
           className={cn(
-            "aspect-square rounded-[var(--radius-xs)] border border-[var(--color-border)] bg-cover bg-center transition-transform duration-100 hover:scale-[1.04]",
+            "aspect-square rounded-[8px] border border-[var(--color-border)] bg-cover bg-center transition-transform duration-100 hover:scale-[1.04]",
             isSelected(item) &&
               "ring-1 ring-[var(--color-accent)] ring-offset-1 ring-offset-[var(--color-bg)]",
           )}
@@ -63,7 +63,7 @@ export function SwatchGrid({
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="inset flex aspect-square items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-fg)]"
+          className="group inset flex aspect-square items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-fg)]"
           title={expanded ? "Show less" : `+${items.length - limit}`}
         >
           <PhIcon
@@ -101,7 +101,7 @@ export function ChoiceTile({
       type="button"
       onClick={onClick}
       className={cn(
-        "group overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-border)] text-left transition-colors",
+        "group overflow-hidden rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)]/80 text-left transition-colors",
         active
           ? "border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]"
           : "hover:border-[var(--color-border-strong)]",
@@ -115,7 +115,7 @@ export function ChoiceTile({
         {children}
       </div>
       {label && (
-        <div className="truncate px-1 py-0.5 text-center text-[9px] text-[var(--color-muted)] group-hover:text-[var(--color-fg)]">
+        <div className="truncate px-1.5 py-1 text-center text-[9px] text-[var(--color-muted)] group-hover:text-[var(--color-fg)]">
           {label}
         </div>
       )}
@@ -134,7 +134,7 @@ export function Field({
   return (
     <input
       className={cn(
-        "h-7 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-inset)] px-2 text-[12px] text-[var(--color-fg)] outline-none placeholder:text-[var(--color-faint)] focus:border-[var(--color-accent)]",
+        "h-8 w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-inset)] px-2.5 text-[12px] text-[var(--color-fg)] outline-none placeholder:text-[var(--color-faint)] focus:border-[var(--color-accent)]",
         className,
       )}
       {...props}
@@ -150,7 +150,7 @@ export function SelectField({
   return (
     <select
       className={cn(
-        "h-7 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-inset)] px-2 text-[12px] text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]",
+        "h-8 w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-inset)] px-2.5 text-[12px] text-[var(--color-fg)] outline-none focus:border-[var(--color-accent)]",
         className,
       )}
       {...props}

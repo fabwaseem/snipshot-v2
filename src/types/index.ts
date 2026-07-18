@@ -159,8 +159,10 @@ export interface QuickSaveConfig {
   pattern: "timestamp" | "date" | "increment";
 }
 
+export type ExportFormat = "png" | "jpeg" | "webp";
+
 export interface ExportConfig {
-  defaultFormat: "png" | "jpeg";
+  defaultFormat: ExportFormat;
   jpegQuality: number;
   autoCopyToClipboard: boolean;
 }
