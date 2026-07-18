@@ -11,34 +11,43 @@ import { PhIcon, type PhIconComponent } from "@/components/ui/icon";
 import { api } from "@/lib/api";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { useAppStore } from "@/stores/app";
+import type { HotkeyConfig } from "@/types";
+
+/** Turn Tauri accelerator strings into compact UI labels. */
+function formatHotkey(accel: string): string {
+  return accel
+    .replace(/CommandOrControl/gi, "Ctrl")
+    .replace(/Control/gi, "Ctrl")
+    .replace(/Command/gi, "⌘")
+    .replace(/Super/gi, "Win")
+    .replace(/PrintScreen/gi, "PrtSc")
+    .replace(/\+/g, "+");
+}
 
 const actions: {
-  id: "fullscreen" | "region" | "window";
+  id: keyof HotkeyConfig;
   title: string;
   desc: string;
   icon: PhIconComponent;
-  hint: string;
 }[] = [
   {
     id: "fullscreen",
     title: "Fullscreen",
     desc: "Click a screen overlay to capture",
     icon: Monitor,
-    hint: "PrtSc",
   },
   {
     id: "region",
     title: "Region",
     desc: "Drag a region on any screen",
     icon: Crop,
-    hint: "Ctrl+PrtSc",
   },
   {
     id: "window",
     title: "Window",
     desc: "Click any window on screen",
     icon: Browser,
-    hint: "Ctrl+Shift+PrtSc",
   },
 ];
 
@@ -55,11 +64,12 @@ export function CaptureHome({
   onWindow,
   onImport,
 }: CaptureHomeProps) {
+  const hotkeys = useAppStore((s) => s.config.hotkeys);
   const [busy, setBusy] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
 
-  async function run(id: "fullscreen" | "region" | "window") {
+  async function run(id: keyof HotkeyConfig) {
     setBusy(id);
     try {
       if (id === "fullscreen") await onFullscreen();
@@ -104,6 +114,7 @@ export function CaptureHome({
         {actions.map((a) => {
           const loading = busy === a.id;
           const isHover = hovered === a.id;
+          const hint = formatHotkey(hotkeys[a.id]);
           return (
             <button
               key={a.id}
@@ -141,7 +152,7 @@ export function CaptureHome({
                   )}
                 </div>
                 <span className="rounded-[6px] border border-[var(--color-border)] bg-[var(--color-inset)] px-1.5 py-0.5 font-mono text-[9px] tabular-nums text-[var(--color-faint)]">
-                  {a.hint}
+                  {hint}
                 </span>
               </div>
               <div>

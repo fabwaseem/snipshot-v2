@@ -176,9 +176,9 @@ export interface AppConfig {
 
 export const DEFAULT_CONFIG: AppConfig = {
   hotkeys: {
-    fullscreen: "PrintScreen",
-    region: "CommandOrControl+PrintScreen",
-    window: "CommandOrControl+Shift+PrintScreen",
+    fullscreen: "CommandOrControl+Shift+1",
+    region: "CommandOrControl+Shift+2",
+    window: "CommandOrControl+Shift+3",
   },
   startup: {
     launchOnStartup: false,

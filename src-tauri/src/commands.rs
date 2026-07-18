@@ -80,6 +80,7 @@ fn restore_main_window(app: &AppHandle) {
     if let Some(main) = app.get_webview_window("main") {
         let _ = main.set_fullscreen(false);
         let _ = main.set_always_on_top(false);
+        let _ = main.unminimize();
         let _ = main.show();
         let _ = main.set_focus();
     }
@@ -92,6 +93,24 @@ fn finish_overlay(app: &AppHandle, result: &CaptureResult) {
     let _ = app.emit_to("main", "capture-ready", result);
 }
 
+/// Hide the main window on the UI thread and wait until it's done.
+/// Calling `hide()` from an async worker can race the screen capture —
+/// DWM still composites the window for a few frames.
+fn hide_main_for_capture(app: &AppHandle) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let app2 = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(main) = app2.get_webview_window("main") {
+            let _ = main.set_always_on_top(false);
+            let _ = main.hide();
+            let _ = main.minimize();
+        }
+        let _ = tx.send(());
+    });
+    // Block only until the UI thread has applied hide — no artificial delay.
+    let _ = rx.recv_timeout(std::time::Duration::from_millis(500));
+}
+
 /// One fullscreen overlay window per monitor. Avoids the Windows multi-DPI
 /// problems of a single window spanning the whole virtual desktop.
 ///
@@ -102,10 +121,7 @@ fn start_overlay(app: &AppHandle, mode: OverlayMode) -> Result<(), CaptureError>
     let t0 = std::time::Instant::now();
     close_overlay_windows(app);
     clear_pending(app);
-
-    if let Some(main) = app.get_webview_window("main") {
-        let _ = main.hide();
-    }
+    hide_main_for_capture(app);
 
     let displays = capture::list_displays()?;
     if displays.is_empty() {
@@ -113,8 +129,7 @@ fn start_overlay(app: &AppHandle, mode: OverlayMode) -> Result<(), CaptureError>
         return Err(CaptureError::Message("No displays found".into()));
     }
 
-    // Capture in the background; hidden windows don't show up in the capture.
-    // Small delay so the main window is fully gone before the shot is taken.
+    // Capture in the background; main window is already hidden above.
     // Window mode is transparent/live: no screen capture at all, just the
     // z-ordered window rects.
     let is_window_mode = mode == OverlayMode::Window;
@@ -123,7 +138,6 @@ fn start_overlay(app: &AppHandle, mode: OverlayMode) -> Result<(), CaptureError>
             let windows = capture::list_overlay_windows()?;
             Ok((Vec::new(), windows))
         } else {
-            std::thread::sleep(std::time::Duration::from_millis(120));
             capture::capture_all_displays().map(|frames| (frames, Vec::new()))
         }
     });
@@ -458,7 +472,9 @@ pub fn default_save_folder() -> String {
 #[tauri::command]
 pub fn hide_main_window(app: AppHandle) -> Result<(), CaptureError> {
     if let Some(main) = app.get_webview_window("main") {
+        let _ = main.set_always_on_top(false);
         let _ = main.hide();
+        let _ = main.minimize();
     }
     Ok(())
 }

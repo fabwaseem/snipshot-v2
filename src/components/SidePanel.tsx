@@ -599,26 +599,6 @@ function VisibilitySection() {
   );
 }
 
-function DetailsSection() {
-  const screenshot = useAppStore((s) => s.screenshot);
-  return (
-    <Section label="Details">
-      <div className="inset space-y-1 p-2.5 text-[11px]">
-        <div className="flex items-center justify-between">
-          <span className="text-[var(--color-muted)]">Device</span>
-          <span className="text-[var(--color-fg)]">Screenshot</span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-[var(--color-muted)]">Screen pixels</span>
-          <span className="font-mono text-[var(--color-fg)]">
-            {screenshot ? `${screenshot.width} × ${screenshot.height}` : "—"}
-          </span>
-        </div>
-      </div>
-    </Section>
-  );
-}
-
 // ---------- Effects & watermark (Frame tab) ----------
 
 function BgEffectsButton() {
@@ -1566,19 +1546,21 @@ function BackgroundPicker() {
             <div className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--color-faint)]">
               Catalog
             </div>
-            {Object.entries(GRADIENT_CATEGORIES).map(([category, gradients]) => (
-              <div key={category}>
-                <div className="mb-1 text-[10px] font-medium capitalize text-[var(--color-muted)]">
-                  {category}
+            {Object.entries(GRADIENT_CATEGORIES).map(
+              ([category, gradients]) => (
+                <div key={category}>
+                  <div className="mb-1 text-[10px] font-medium capitalize text-[var(--color-muted)]">
+                    {category}
+                  </div>
+                  <SwatchGrid
+                    items={gradients}
+                    isSelected={(g) => backgroundColor === g}
+                    onSelect={setBackgroundColor}
+                    renderStyle={(g) => ({ background: g })}
+                  />
                 </div>
-                <SwatchGrid
-                  items={gradients}
-                  isSelected={(g) => backgroundColor === g}
-                  onSelect={setBackgroundColor}
-                  renderStyle={(g) => ({ background: g })}
-                />
-              </div>
-            ))}
+              ),
+            )}
           </div>
         </div>
       )}
@@ -1860,8 +1842,6 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
             <ShadowSection />
 
             <VisibilitySection />
-
-            <DetailsSection />
           </>
         )}
 
