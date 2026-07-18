@@ -32,12 +32,13 @@ pnpm tauri dev
 
 ### Scripts
 
-| Command            | Description                                   |
-| ------------------ | --------------------------------------------- |
-| `pnpm tauri dev`   | Dev app with hot reload                       |
-| `pnpm build`       | Frontend production build                     |
-| `pnpm tauri build` | Native installer (Windows)                    |
-| `pnpm icons`       | Regenerate icons from `assets/brand/logo.svg` |
+| Command | Description |
+|---------|-------------|
+| `pnpm tauri dev` | Dev app with hot reload |
+| `pnpm build` | Frontend production build |
+| `pnpm tauri build` | Native installer (Windows) |
+| `pnpm icons` | Regenerate icons from `assets/brand/logo.svg` |
+| `pnpm release -- --bump patch` | One-shot: bump, build, tag, publish to releases repo |
 
 ## Brand / icons
 
@@ -51,11 +52,12 @@ Writes Tauri platform icons under `src-tauri/icons/` plus `public/logo.svg` and 
 
 ## Releases
 
-Private source → public binaries. See [`docs/RELEASING.md`](docs/RELEASING.md).
+Private source → public binaries on [`snipshot-releases`](https://github.com/fabwaseem/snipshot-releases).  
+Full guide: [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ```bash
-# bump version, then:
-git tag v1.0.0 && git push origin v1.0.0
+# one-shot (needs RELEASES_GITHUB_TOKEN in .env — see .env.example)
+pnpm release -- --bump patch --notes "What changed"
 ```
 
 ## Stack

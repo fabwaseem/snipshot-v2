@@ -1,81 +1,90 @@
 # Releasing Snipshot
 
-Snipshot keeps **source private** (`fabwaseem/snipshot`) and publishes
+Snipshot keeps **source private** (`fabwaseem/snipshot-v2`) and publishes
 installers to a **public releases repo** (`fabwaseem/snipshot-releases`).
 
 ```
-snipshot  (private)     →  CI builds Tauri bundles
-        │
-        └── uploads to →  snipshot-releases  (public)  GitHub Releases
+snipshot-v2  (private)     →  pnpm release  (local one-shot)
+        │                     or GitHub Actions on tag
+        └── uploads to →  snipshot-releases  (public)
 ```
 
-## One-time setup
+## Recommended: one-shot local release
 
-### 1. Public releases repository
+Same flow as [civitai-browser](https://github.com/fabwaseem/civitai-browser) —
+bump, build, tag, upload in a single command.
 
-Already created: [fabwaseem/snipshot-releases](https://github.com/fabwaseem/snipshot-releases)
+### Auth
 
-Seed `main` with the README from `assets/brand/RELEASES_REPO_README.md` if the repo is empty (required so `releaseCommitish: main` exists).
+Use the same secret name as Actions. Either:
 
-### 2. Personal access token
+1. **`.env`** (gitignored) at the repo root:
 
-Create a fine-grained PAT (or classic) with:
+```env
+RELEASES_GITHUB_TOKEN=ghp_…   # Contents: write on snipshot-releases
+```
 
-- Resource: repository `fabwaseem/snipshot-releases`
-- Permission: **Contents → Read and write**
+2. Or export `RELEASES_GITHUB_TOKEN` / `GH_TOKEN` in the shell  
+3. Or rely on `gh auth login`
 
-In the **private** repo (`snipshot`) → Settings → Secrets → Actions:
+Copy from `.env.example` if needed.
 
-| Secret                  | Value   |
-| ----------------------- | ------- |
-| `RELEASES_GITHUB_TOKEN` | the PAT |
+### Cut a release
 
-> Use the secret name `RELEASES_GITHUB_TOKEN`. The workflow maps it to `GITHUB_TOKEN` for `tauri-action` (required by the action).
+```bash
+# patch bump + build + push private repo + publish public release
+pnpm release -- --bump patch --notes "What changed"
 
-### 3. Icons (optional before release)
+pnpm release -- --bump minor --notes "Bigger update"
+pnpm release -- --version 1.1.0 --notes "Exact version"
+```
+
+Flags:
+
+| Flag | Meaning |
+|------|---------|
+| `--bump patch\|minor\|major` | Semver bump in package / tauri / Cargo |
+| `--version X.Y.Z` | Set exact version |
+| `--notes "…"` | Release notes |
+| `--skip-build` | Reuse existing `tauri build` output |
+| `--skip-git` | Don’t commit / tag / push private repo |
+| `--draft` | Create draft release (review before publish) |
+| `--force-tag` | Recreate an existing local/remote tag |
+| `--dry-run` | Print steps only |
+
+### What the script does
+
+1. Bumps `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`
+2. Runs `pnpm tauri build`
+3. Commits + tags `vX.Y.Z` on **snipshot-v2** and pushes
+4. Creates the GitHub Release on **snipshot-releases** and uploads NSIS/MSI
+5. Verifies the installer download URL returns HTTP 200
+
+## Alternative: GitHub Actions
+
+Secret on **private** repo `snipshot-v2`:
+
+| Secret | Value |
+|--------|-------|
+| `RELEASES_GITHUB_TOKEN` | PAT with Contents: write on `snipshot-releases` |
+
+Then:
+
+```bash
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+Or **Actions → Release → Run workflow**. CI opens a **draft** release on the public repo.
+
+## Icons
 
 ```bash
 pnpm icons
 ```
 
-Regenerates `src-tauri/icons/*`, `public/logo.svg`, and `public/favicon.png` from `assets/brand/logo.svg`.
-
-## Cut a release
-
-1. Bump versions in sync:
-   - `package.json` → `"version"`
-   - `src-tauri/tauri.conf.json` → `"version"`
-   - `src-tauri/Cargo.toml` → `version` (optional but recommended)
-
-2. Commit and tag:
-
-```bash
-git add -A
-git commit -m "chore: release v1.0.0"
-git tag v1.0.0
-git push origin main --tags
-```
-
-3. CI runs `.github/workflows/release.yml`, builds Windows installers, and opens a **draft** release on `fabwaseem/snipshot-releases`.
-
-4. Review the draft on GitHub → publish when ready.
-
-Or trigger **Actions → Release → Run workflow** manually.
-
-## Local production build
-
-```bash
-pnpm install
-pnpm icons          # if logo changed
-pnpm tauri build
-```
-
-Artifacts land in `src-tauri/target/release/bundle/` (NSIS / MSI on Windows).
-
 ## Checklist
 
-- [ ] Public `snipshot-releases` repo has a `main` branch with README
-- [ ] `RELEASES_GITHUB_TOKEN` secret set on private repo
-- [ ] Version bumped in `package.json` + `tauri.conf.json`
-- [ ] Tag pushed (`vX.Y.Z`)
-- [ ] Draft release reviewed and published
+- [ ] `RELEASES_GITHUB_TOKEN` in `.env` (local) and/or Actions secrets
+- [ ] Public `snipshot-releases` has a `main` branch
+- [ ] `pnpm release -- --bump patch --notes "…"`
+- [ ] Smoke-test the installer
