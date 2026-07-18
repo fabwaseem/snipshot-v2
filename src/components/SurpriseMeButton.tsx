@@ -66,7 +66,14 @@ export function SurpriseMeButton({ className }: { className?: string }) {
     seedRef.current = (seedRef.current + 1) >>> 0;
     const seed =
       (seedRef.current * 2654435761 + (Date.now() & 0xffff)) >>> 0;
-    const look = generateSurpriseLook(palette, seed, recentRef.current);
+    const look = generateSurpriseLook(
+      palette,
+      seed,
+      recentRef.current,
+      screenshot
+        ? { width: screenshot.width, height: screenshot.height }
+        : null,
+    );
     const fp = lookFingerprint(look);
     recentRef.current = [fp, ...recentRef.current].slice(0, RECENT_LIMIT);
     applySurpriseLook(look);

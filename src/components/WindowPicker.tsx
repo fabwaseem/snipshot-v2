@@ -49,7 +49,7 @@ export function WindowPicker() {
           setTimeout(() => reject(new Error("Window capture timed out")), 8000),
         ),
       ]);
-      resetEditor();
+      resetEditor(shot);
       setScreenshot(shot);
       notify.success("Captured", "capture-ready");
     } catch (e) {

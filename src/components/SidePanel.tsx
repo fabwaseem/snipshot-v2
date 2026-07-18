@@ -65,6 +65,7 @@ import {
   type ShapePackId,
 } from "@/lib/shape-scenes";
 import { calculateOutputDimensions, cn, dataUrlFromCapture } from "@/lib/utils";
+import { maxPaddingForImage } from "@/lib/padding";
 import type {
   CaptureResult,
   MockupStyle,
@@ -1798,10 +1799,7 @@ export function SidePanel({ onImportImage }: SidePanelProps) {
   const setPadding = useEditorStore((s) => s.setPadding);
 
   const maxPadding = screenshot
-    ? Math.max(
-        80,
-        Math.floor(Math.min(screenshot.width, screenshot.height) / 3),
-      )
+    ? maxPaddingForImage(screenshot.width, screenshot.height)
     : 200;
 
   return (

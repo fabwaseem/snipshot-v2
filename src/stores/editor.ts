@@ -17,6 +17,7 @@ import {
   SHADOW_SCENE_DEFAULTS,
 } from "@/lib/shadow-scenes";
 import { DEFAULT_SHAPE_PACK, DEFAULT_SHAPES, type SceneShape } from "@/lib/shape-scenes";
+import { defaultPaddingForImage } from "@/lib/padding";
 import type {
   Annotation,
   CustomDimensions,
@@ -109,7 +110,8 @@ interface EditorState {
   applyDocument: (patch: Partial<EditorSnapshot>) => void;
   undo: () => void;
   redo: () => void;
-  resetEditor: () => void;
+  /** Reset frame/tools. Pass image size to scale default padding. */
+  resetEditor: (size?: { width: number; height: number } | null) => void;
 }
 
 const TOOL_DEFAULTS = {
@@ -390,10 +392,15 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       set({ ...snapshotToState(next), ...syncFlags() });
     },
 
-    resetEditor: () => {
+    resetEditor: (size) => {
       stack.clear();
+      const padding =
+        size && size.width > 0 && size.height > 0
+          ? defaultPaddingForImage(size.width, size.height)
+          : FRAME_DEFAULTS.padding;
       set({
         ...FRAME_DEFAULTS,
+        padding,
         styleTuning: cloneStyleDefaults(),
         shapes: DEFAULT_SHAPES.map((s) => ({ ...s })),
         ...TOOL_DEFAULTS,

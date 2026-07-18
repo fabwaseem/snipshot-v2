@@ -86,7 +86,7 @@ export default function App() {
     try {
       const shot = await importImageFromDialog();
       if (!shot) return;
-      useEditorStore.getState().resetEditor();
+      useEditorStore.getState().resetEditor(shot);
       setScreenshot(shot);
       notify.success("Image imported");
     } catch (e) {
@@ -155,7 +155,7 @@ export default function App() {
       });
       const onCaptureReady = await listen<CaptureResult>("capture-ready", (e) => {
         if (cancelled) return;
-        resetEditor();
+        resetEditor(e.payload);
         setScreenshot(e.payload);
         // Auto-copy silently — no clipboard toast.
         if (useAppStore.getState().config.export.autoCopyToClipboard) {

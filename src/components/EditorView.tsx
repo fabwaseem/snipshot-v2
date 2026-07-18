@@ -42,7 +42,7 @@ export function EditorView() {
 
   const handleImport = useCallback(
     (shot: CaptureResult) => {
-      useEditorStore.getState().resetEditor();
+      useEditorStore.getState().resetEditor(shot);
       setScreenshot(shot);
       notify.success("Image imported");
     },

@@ -25,6 +25,7 @@ import {
   type SceneShape,
   type ShapePackId,
 } from "@/lib/shape-scenes";
+import { scalePaddingRange } from "@/lib/padding";
 import type {
   CaptureResult,
   LightPosition,
@@ -663,15 +664,19 @@ export function lookFingerprint(look: SurpriseLook): string {
  * Procedurally builds a complete look from the screenshot palette.
  * Pass recent fingerprints to avoid repeating the last ~N looks.
  * Seed should change every click so the space is effectively unbounded.
+ * Image size scales padding so large captures get proportional margins.
  */
 export function generateSurpriseLook(
   palette: Hsl[],
   seed: number,
   recent: string[] = [],
+  imageSize?: { width: number; height: number } | null,
 ): SurpriseLook {
   const colors = palette.length ? palette : fallbackPalette();
   const avgL = averageLightness(colors);
   const recentSet = new Set(recent);
+  const w = imageSize?.width ?? 1920;
+  const h = imageSize?.height ?? 1080;
 
   for (let attempt = 0; attempt < 48; attempt++) {
     const rng = mulberry32((seed + attempt * 9973) >>> 0);
@@ -681,13 +686,14 @@ export function generateSurpriseLook(
     const shadow = shadowForStyle(rng, style);
     const tuning = tuningForStyle(rng, style, colors);
 
-    // Generous padding for editorial mockups; tighter for border/outline.
-    const padBase =
+    // Authored for ~960px short side; scale to the current shot.
+    const [padLo, padHi] =
       style === "stack"
-        ? rangeInt(rng, 64, 120)
+        ? scalePaddingRange(w, h, 64, 120)
         : style === "border"
-          ? rangeInt(rng, 40, 88)
-          : rangeInt(rng, 36, 100);
+          ? scalePaddingRange(w, h, 40, 88)
+          : scalePaddingRange(w, h, 36, 100);
+    const padBase = rangeInt(rng, padLo, padHi);
 
     const corner =
       style === "retro"
@@ -761,9 +767,10 @@ export function generateSurpriseLook(
   // Exhausted uniqueness attempts — still return something fresh-ish.
   const rng = mulberry32(seed >>> 0);
   const style = pick(rng, MOCKUP_STYLES);
+  const [fbLo, fbHi] = scalePaddingRange(w, h, 48, 96);
   return {
     background: buildBackground(rng, colors, "vivid"),
-    padding: rangeInt(rng, 48, 96),
+    padding: rangeInt(rng, fbLo, fbHi),
     cornerRadius: rangeInt(rng, 8, 22),
     frameRoundness: rangeInt(rng, 0, 24),
     shadowSize: rangeInt(rng, 20, 60),
@@ -789,11 +796,17 @@ export function generateSurpriseLook(
 export const buildMagicBackgrounds = buildMatchedBackgrounds;
 
 /** @deprecated kept for any leftover callers */
-export function buildMagicPresets(palette: Hsl[]) {
+export function buildMagicPresets(
+  palette: Hsl[],
+  imageSize?: { width: number; height: number } | null,
+) {
+  const w = imageSize?.width ?? 1920;
+  const h = imageSize?.height ?? 1080;
+  const [lo] = scalePaddingRange(w, h, 64, 64);
   return buildMatchedBackgrounds(palette).map((background, i) => ({
     name: `Look ${i + 1}`,
     background,
-    padding: 64,
+    padding: lo,
     cornerRadius: 16,
     mockupStyle: "default" as MockupStyle,
     shadowMode: "shadow" as ShadowMode,
