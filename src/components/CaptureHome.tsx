@@ -98,6 +98,14 @@ export function CaptureHome({
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 pb-12">
       <div className="mb-8 max-w-md text-center">
+        <img
+          src="/logo.svg"
+          alt=""
+          width={56}
+          height={56}
+          className="mx-auto mb-4 h-14 w-14 rounded-[14px] shadow-[0_0_0_1px_var(--color-border)]"
+          draggable={false}
+        />
         <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-accent)]">
           Capture
         </p>

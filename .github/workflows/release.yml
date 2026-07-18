@@ -1,0 +1,106 @@
+name: Release
+
+# Builds Snipshot on Windows and publishes installers to the *public*
+# releases repository (source stays private).
+#
+# Setup (one-time):
+# 1. Public releases repo: fabwaseem/snipshot-releases (README only)
+# 2. Create a PAT with Contents: write on that public repo
+# 3. Add secret RELEASES_GITHUB_TOKEN = that PAT on this private repo
+# 4. Push a version tag: git tag v1.0.0 && git push origin v1.0.0
+#    or run this workflow manually from Actions.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag to release (e.g. v1.0.0). Leave empty to use package.json version."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ""
+          # Uncomment when you have macOS / Linux signing ready:
+          # - platform: macos-latest
+          #   args: "--target aarch64-apple-darwin"
+          # - platform: ubuntu-22.04
+          #   args: ""
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux deps
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Install frontend deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Resolve version tag
+        id: ver
+        shell: bash
+        run: |
+          if [ -n "${{ github.event.inputs.tag }}" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="v$(node -p "require('./package.json').version")"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Using tag $TAG"
+
+      - name: Build and publish to public releases repo
+        uses: tauri-apps/tauri-action@v0
+        env:
+          # PAT with write access to the *public* releases repository
+          GITHUB_TOKEN: ${{ secrets.RELEASES_GITHUB_TOKEN }}
+        with:
+          owner: fabwaseem
+          repo: snipshot-releases
+          # Target branch/commit in the public repo (must exist)
+          releaseCommitish: main
+          tagName: ${{ steps.ver.outputs.tag }}
+          releaseName: "Snipshot ${{ steps.ver.outputs.tag }}"
+          releaseBody: |
+            ## Snipshot ${{ steps.ver.outputs.tag }}
+
+            Desktop screenshot tool for Windows.
+
+            ### Install
+            Download the installer for your platform below.
+
+            Source is private; this repository only hosts release binaries.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}

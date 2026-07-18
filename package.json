@@ -1,13 +1,14 @@
 {
-  "name": "snipshot-v2",
+  "name": "snipshot",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

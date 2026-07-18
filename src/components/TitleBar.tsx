@@ -1,5 +1,4 @@
 import {
-  Camera,
   GearSix,
   Minus,
   Square,
@@ -7,7 +6,6 @@ import {
 } from "@phosphor-icons/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Button } from "@/components/ui/button";
-import { PhIcon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 
 interface TitleBarProps {
@@ -30,9 +28,14 @@ export function TitleBar({ onSettings, className }: TitleBarProps) {
         className="pointer-events-none flex items-center gap-2"
         data-tauri-drag-region
       >
-        <div className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--color-border)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-          <PhIcon icon={Camera} active size={15} />
-        </div>
+        <img
+          src="/logo.svg"
+          alt=""
+          width={28}
+          height={28}
+          className="h-7 w-7 rounded-[9px] shadow-[0_0_0_1px_var(--color-border)]"
+          draggable={false}
+        />
         <div className="flex flex-col leading-none">
           <span className="text-[12px] font-semibold tracking-tight text-[var(--color-fg)]">
             Snipshot
