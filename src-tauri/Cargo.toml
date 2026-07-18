@@ -1,6 +1,6 @@
 [package]
 name = "snipshot"
-version = "1.0.0"
+version = "1.0.1"
 description = "Snipshot — modern screenshot and annotation tool"
 authors = ["you"]
 edition = "2021"
