@@ -52,13 +52,17 @@ Writes Tauri platform icons under `src-tauri/icons/` plus `public/logo.svg` and 
 
 ## Releases
 
-Private source → public binaries on [`snipshot-releases`](https://github.com/fabwaseem/snipshot-releases).  
+Private source → signed public binaries + auto-update on [`snipshot-releases`](https://github.com/fabwaseem/snipshot-releases).  
 Full guide: [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ```bash
-# one-shot (needs RELEASES_GITHUB_TOKEN in .env — see .env.example)
+# one-shot: bump, signed build, latest.json, publish
 pnpm release -- --bump patch --notes "What changed"
 ```
+
+Updater endpoint:
+
+`https://github.com/fabwaseem/snipshot-releases/releases/latest/download/latest.json`
 
 ## Stack
 

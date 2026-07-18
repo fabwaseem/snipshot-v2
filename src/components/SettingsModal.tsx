@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { open } from "@tauri-apps/plugin-dialog";
 import { X } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Field, Section, SelectField } from "@/components/ui/section";
 import { Slider } from "@/components/ui/slider";
 import { api } from "@/lib/api";
+import { checkForAppUpdate } from "@/lib/updater";
 import { notify } from "@/lib/toast";
 import { useAppStore } from "@/stores/app";
 import type { AppConfig } from "@/types";
@@ -21,10 +23,18 @@ export function SettingsModal({ open: isOpen, onClose }: SettingsModalProps) {
   const updateQuickSave = useAppStore((s) => s.updateQuickSave);
   const updateStartup = useAppStore((s) => s.updateStartup);
   const [local, setLocal] = useState<AppConfig>(config);
+  const [version, setVersion] = useState("…");
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   useEffect(() => {
     if (isOpen) setLocal(config);
   }, [isOpen, config]);
+
+  useEffect(() => {
+    void getVersion()
+      .then(setVersion)
+      .catch(() => setVersion("?"));
+  }, []);
 
   if (!isOpen) return null;
 
@@ -49,7 +59,7 @@ export function SettingsModal({ open: isOpen, onClose }: SettingsModalProps) {
           <div>
             <h2 className="text-[15px] font-semibold tracking-tight">Settings</h2>
             <p className="mt-0.5 text-[11px] text-[var(--color-muted)]">
-              Hotkeys, save folder, and export defaults
+              Hotkeys, save folder, export · v{version}
             </p>
           </div>
           <Button
@@ -151,7 +161,8 @@ export function SettingsModal({ open: isOpen, onClose }: SettingsModalProps) {
                     ...local,
                     export: {
                       ...local.export,
-                      defaultFormat: e.target.value as AppConfig["export"]["defaultFormat"],
+                      defaultFormat:
+                        e.target.value as AppConfig["export"]["defaultFormat"],
                     },
                   })
                 }
@@ -182,6 +193,32 @@ export function SettingsModal({ open: isOpen, onClose }: SettingsModalProps) {
                   />
                 </div>
               )}
+            </div>
+          </Section>
+
+          <Section label="Updates">
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 text-[12px] text-[var(--color-muted)]">
+                Check snipshot-releases for a newer build
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={checkingUpdate}
+                onClick={async () => {
+                  setCheckingUpdate(true);
+                  try {
+                    const msg = await checkForAppUpdate(true);
+                    if (/latest/i.test(msg)) notify.success(msg);
+                    else if (/failed|error/i.test(msg)) notify.error(msg);
+                    else if (msg) notify.info(msg);
+                  } finally {
+                    setCheckingUpdate(false);
+                  }
+                }}
+              >
+                {checkingUpdate ? "Checking…" : "Check"}
+              </Button>
             </div>
           </Section>
 

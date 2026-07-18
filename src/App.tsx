@@ -8,6 +8,7 @@ import { EditorView } from "@/components/EditorView";
 import { WindowPicker } from "@/components/WindowPicker";
 import { CaptureOverlay } from "@/components/CaptureOverlay";
 import { SettingsModal } from "@/components/SettingsModal";
+import { UpdateChecker } from "@/components/UpdateChecker";
 import { api } from "@/lib/api";
 import { importImageFromDialog } from "@/lib/import-image";
 import { notify } from "@/lib/toast";
@@ -219,6 +220,7 @@ export default function App() {
         )}
       </div>
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <UpdateChecker />
       <Toaster position="bottom-right" />
     </div>
   );

@@ -6,14 +6,19 @@
  *
  * What it does:
  *  1. Bumps version (optional) across package.json / tauri.conf.json / Cargo.toml
- *  2. Builds Tauri Windows installers (NSIS + MSI when targets allow)
- *  3. Commits version bump, tags, pushes the private repo
- *  4. Creates a GitHub Release on the *public* releases repo and uploads artifacts
+ *  2. Builds *signed* Tauri NSIS + updater artifacts (.nsis.zip + .sig)
+ *  3. Writes latest.json for the auto-updater endpoint
+ *  4. Commits version bump, tags, pushes the private repo
+ *  5. Creates a GitHub Release on the *public* releases repo and uploads artifacts
  *
  * Auth (first match wins):
  *  - RELEASES_GITHUB_TOKEN  (recommended — same secret name as Actions)
  *  - GH_TOKEN / GITHUB_TOKEN
  *  - gh auth login session
+ *
+ * Signing (required for auto-updates):
+ *  - %USERPROFILE%\.tauri\snipshot.key  (or TAURI_SIGNING_PRIVATE_KEY)
+ *  - Public key already in tauri.conf.json → plugins.updater.pubkey
  *
  * Local tip: put RELEASES_GITHUB_TOKEN=… in a gitignored `.env` at the repo root.
  *
@@ -29,6 +34,7 @@
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -38,6 +44,7 @@ const root = path.resolve(__dirname, "..");
 const SOURCE_REPO = process.env.SOURCE_REPO || "fabwaseem/snipshot-v2";
 const RELEASES_REPO =
   process.env.RELEASES_REPO || "fabwaseem/snipshot-releases";
+const DEFAULT_KEY = path.join(os.homedir(), ".tauri", "snipshot.key");
 
 function arg(name, fallback) {
   const idx = process.argv.indexOf(`--${name}`);
@@ -246,12 +253,44 @@ function ensureGh() {
   console.log(`Releases target: ${(probe.stdout || "").trim()}`);
 }
 
+function ensureSigningEnv() {
+  const existing =
+    process.env.TAURI_SIGNING_PRIVATE_KEY ||
+    process.env.TAURI_SIGNING_PRIVATE_KEY_PATH;
+  const keyPath = existing && fs.existsSync(existing) ? existing : DEFAULT_KEY;
+
+  if (!process.env.TAURI_SIGNING_PRIVATE_KEY) {
+    if (fs.existsSync(keyPath)) {
+      process.env.TAURI_SIGNING_PRIVATE_KEY = keyPath;
+      process.env.TAURI_SIGNING_PRIVATE_KEY_PATH = keyPath;
+      console.log(`Using signing key: ${keyPath}`);
+    } else {
+      fail(
+        [
+          "Missing Tauri updater signing key.",
+          `Expected: ${DEFAULT_KEY}`,
+          "Or set TAURI_SIGNING_PRIVATE_KEY to the key path/contents.",
+          "Generate once:",
+          "  pnpm tauri signer generate -w %USERPROFILE%\\.tauri\\snipshot.key",
+          "Then put the printed public key into tauri.conf.json → plugins.updater.pubkey",
+        ].join("\n"),
+      );
+    }
+  } else {
+    console.log("Using TAURI_SIGNING_PRIVATE_KEY from environment");
+  }
+
+  if (process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD === undefined) {
+    process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "";
+  }
+}
+
 function githubDownloadName(localName) {
   return localName.replace(/ /g, ".");
 }
 
 /**
- * Collect installer artifacts for this version only (ignore stale builds).
+ * Collect installer / updater artifacts for this version only.
  */
 function findInstallers(version) {
   const bundleRoot = path.join(root, "src-tauri", "target", "release", "bundle");
@@ -284,6 +323,33 @@ function findInstallers(version) {
   }
 
   return { bundleRoot, files };
+}
+
+function writeLatestJson(version, notes, artifact) {
+  if (!artifact.sig) {
+    fail(
+      `Missing signature for ${artifact.name}. Build with the signing key enabled.`,
+    );
+  }
+  const signature = fs.readFileSync(artifact.sig, "utf8").trim();
+  const asset = artifact.githubName;
+  const url = `https://github.com/${RELEASES_REPO}/releases/download/v${version}/${asset}`;
+  const manifest = {
+    version,
+    notes,
+    pub_date: new Date().toISOString(),
+    platforms: {
+      "windows-x86_64": {
+        signature,
+        url,
+      },
+    },
+  };
+  const outPath = path.join(root, "latest.json");
+  writeJson(outPath, manifest);
+  console.log(`Wrote ${outPath}`);
+  console.log(`  updater url → ${url}`);
+  return outPath;
 }
 
 function assertCleanEnough(skipGit) {
@@ -354,17 +420,29 @@ function main() {
   const tag = `v${version}`;
 
   if (!skipBuild) {
-    log("Building release (this can take a while)");
+    log("Checking signing key");
+    ensureSigningEnv();
+
+    log("Building signed release (this can take a while)");
     if (dryRun) {
       console.log("[dry-run] pnpm tauri build");
     } else {
-      run("pnpm", ["tauri", "build"]);
+      run("pnpm", ["tauri", "build"], {
+        env: {
+          TAURI_SIGNING_PRIVATE_KEY:
+            process.env.TAURI_SIGNING_PRIVATE_KEY || DEFAULT_KEY,
+          TAURI_SIGNING_PRIVATE_KEY_PATH:
+            process.env.TAURI_SIGNING_PRIVATE_KEY_PATH || DEFAULT_KEY,
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+            process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
+        },
+      });
     }
   } else {
     log("Skipping build (--skip-build)");
   }
 
-  log("Locating installers");
+  log("Locating installers / updater artifacts");
   const { bundleRoot, files } = findInstallers(version);
   if (!files.length && !dryRun) {
     fail(
@@ -374,13 +452,30 @@ function main() {
       ].join("\n"),
     );
   }
+  const updaterArtifact =
+    files.find((f) => f.name.endsWith(".nsis.zip")) || files[0];
   if (files.length) {
     console.log(
       "Artifacts:\n" +
         files
-          .map((f) => `  - ${f.name}${f.sig ? " (+ .sig)" : ""}`)
+          .map(
+            (f) =>
+              `  - ${f.name} → ${f.githubName}${f.sig ? " (+ .sig)" : " (NO .sig)"}`,
+          )
           .join("\n"),
     );
+  }
+
+  log("Writing latest.json");
+  let latestPath;
+  if (dryRun) {
+    console.log(
+      `[dry-run] latest.json for ${updaterArtifact?.name || "(no artifact)"}`,
+    );
+    latestPath = path.join(root, "latest.json");
+  } else {
+    if (!updaterArtifact) fail("No updater artifact to put in latest.json");
+    latestPath = writeLatestJson(version, releaseNotes, updaterArtifact);
   }
 
   if (!skipGit) {
@@ -449,6 +544,7 @@ function main() {
       console.log(`[dry-run] upload ${f.full}`);
       if (f.sig) console.log(`[dry-run] upload ${f.sig}`);
     }
+    console.log(`[dry-run] upload ${latestPath}`);
   } else {
     const existing = spawnOk(
       "gh",
@@ -483,16 +579,18 @@ function main() {
         stagedUploads.push(stagedSig);
       }
     }
+    const stagedLatest = path.join(staging, "latest.json");
+    fs.copyFileSync(latestPath, stagedLatest);
+    stagedUploads.push(stagedLatest);
 
     run("gh", [...uploadArgs, ...stagedUploads]);
     fs.rmSync(staging, { recursive: true, force: true });
 
-    // Prefer verifying the setup exe if present
     const primary =
       files.find((f) => f.name.endsWith("-setup.exe")) ||
       files.find((f) => f.name.endsWith(".msi")) ||
       files[0];
-    if (primary) {
+    if (primary && !draft) {
       const checkUrl = `https://github.com/${RELEASES_REPO}/releases/download/${tag}/${primary.githubName}`;
       console.log(`Verifying ${checkUrl}`);
       const verify = spawnOk(
@@ -501,16 +599,25 @@ function main() {
         { stdio: "pipe", encoding: "utf8" },
       );
       const code = (verify.stdout || "").trim();
-      if (code !== "200" && !draft) {
-        fail(
-          `Upload mismatch: ${checkUrl} returned HTTP ${code}.`,
-        );
+      if (code !== "200") {
+        fail(`Upload mismatch: ${checkUrl} returned HTTP ${code}.`);
       }
-      console.log(
-        draft
-          ? `Draft release created (asset check skipped/optional, HTTP ${code || "n/a"})`
-          : `✓ Installer URL OK (HTTP ${code})`,
+      console.log(`✓ Installer URL OK (HTTP ${code})`);
+    }
+
+    if (!draft) {
+      const manifestUrl = `https://github.com/${RELEASES_REPO}/releases/latest/download/latest.json`;
+      console.log(`Verifying ${manifestUrl}`);
+      const verifyManifest = spawnOk(
+        "curl.exe",
+        ["-s", "-o", "NUL", "-w", "%{http_code}", "-L", manifestUrl],
+        { stdio: "pipe", encoding: "utf8" },
       );
+      const mCode = (verifyManifest.stdout || "").trim();
+      if (mCode !== "200") {
+        fail(`Updater manifest mismatch: ${manifestUrl} returned HTTP ${mCode}.`);
+      }
+      console.log(`✓ latest.json OK (HTTP ${mCode})`);
     }
   }
 
@@ -519,10 +626,12 @@ function main() {
 
 Source:   https://github.com/${SOURCE_REPO}
 Binaries: https://github.com/${RELEASES_REPO}/releases/tag/${tag}
+Updater:  https://github.com/${RELEASES_REPO}/releases/latest/download/latest.json
 
 Next:
-  ${draft ? "1. Open the draft on GitHub → Publish release" : "1. Share the release link"}
-  2. Smoke-test the installer on a clean Windows machine
+  ${draft ? "1. Open the draft on GitHub → Publish release" : "1. Install an older build"}
+  2. Launch Snipshot — update banner appears ~1.5s after start
+  3. Or Settings → Updates → Check
 `);
 }
 

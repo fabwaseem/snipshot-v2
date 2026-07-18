@@ -29,7 +29,8 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -41,6 +42,12 @@
   "plugins": {
     "fs": {
       "requireLiteralLeadingDot": false
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFCRjQzRDkyQkU0M0YyMzUKUldRMThrTytrajMwRzMrOHJPVmtWQ3VPVUczZGgzOTg0RjJFUURMM25XOGFtVnNnVm1JNVp4ak0K",
+      "endpoints": [
+        "https://github.com/fabwaseem/snipshot-releases/releases/latest/download/latest.json"
+      ]
     }
   }
 }

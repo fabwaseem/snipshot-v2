@@ -1,90 +1,97 @@
 # Releasing Snipshot
 
 Snipshot keeps **source private** (`fabwaseem/snipshot-v2`) and publishes
-installers to a **public releases repo** (`fabwaseem/snipshot-releases`).
+signed installers + updater manifests to **public** `fabwaseem/snipshot-releases`.
 
 ```
-snipshot-v2  (private)     →  pnpm release  (local one-shot)
-        │                     or GitHub Actions on tag
+snipshot-v2  (private)     →  pnpm release  (signed build + latest.json)
+        │
         └── uploads to →  snipshot-releases  (public)
+                              └── latest.json  ← app auto-update endpoint
 ```
+
+## Auto-update (same as Civitai Browser)
+
+| Piece | Value |
+|-------|--------|
+| Endpoint | `https://github.com/fabwaseem/snipshot-releases/releases/latest/download/latest.json` |
+| Signing key | `%USERPROFILE%\.tauri\snipshot.key` |
+| Public key | `tauri.conf.json` → `plugins.updater.pubkey` |
+| Launch UX | Banner ~1.5s after start |
+| Manual UX | Settings → Updates → Check |
+
+### One-time signing setup
+
+Already done on this machine. If you need a new key:
+
+```bash
+pnpm tauri signer generate -w %USERPROFILE%\.tauri\snipshot.key
+```
+
+Paste the printed **public** key into `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`.  
+**Never commit or lose the private key** — without it you cannot ship updates for existing installs.
 
 ## Recommended: one-shot local release
 
-Same flow as [civitai-browser](https://github.com/fabwaseem/civitai-browser) —
-bump, build, tag, upload in a single command.
-
 ### Auth
 
-Use the same secret name as Actions. Either:
-
-1. **`.env`** (gitignored) at the repo root:
+`.env` (gitignored):
 
 ```env
 RELEASES_GITHUB_TOKEN=ghp_…   # Contents: write on snipshot-releases
 ```
 
-2. Or export `RELEASES_GITHUB_TOKEN` / `GH_TOKEN` in the shell  
-3. Or rely on `gh auth login`
-
-Copy from `.env.example` if needed.
-
 ### Cut a release
 
 ```bash
-# patch bump + build + push private repo + publish public release
 pnpm release -- --bump patch --notes "What changed"
-
-pnpm release -- --bump minor --notes "Bigger update"
-pnpm release -- --version 1.1.0 --notes "Exact version"
 ```
 
-Flags:
+This will:
+
+1. Bump versions in `package.json` / `tauri.conf.json` / `Cargo.toml`
+2. Build a **signed** NSIS installer + `.nsis.zip` updater package
+3. Write `latest.json` (signature + download URL)
+4. Commit + tag on **snipshot-v2**, push
+5. Create the GitHub Release on **snipshot-releases** and upload:
+   - setup `.exe` (+ `.sig`)
+   - updater `.nsis.zip` (+ `.sig`)
+   - `latest.json`
+6. Verify installer + `latest.json` URLs return HTTP 200
 
 | Flag | Meaning |
 |------|---------|
-| `--bump patch\|minor\|major` | Semver bump in package / tauri / Cargo |
-| `--version X.Y.Z` | Set exact version |
-| `--notes "…"` | Release notes |
-| `--skip-build` | Reuse existing `tauri build` output |
-| `--skip-git` | Don’t commit / tag / push private repo |
-| `--draft` | Create draft release (review before publish) |
-| `--force-tag` | Recreate an existing local/remote tag |
+| `--bump patch\|minor\|major` | Semver bump |
+| `--version X.Y.Z` | Exact version |
+| `--notes "…"` | Release notes (also shown in update UI) |
+| `--skip-build` | Reuse existing build |
+| `--skip-git` | Don’t commit / tag / push |
+| `--draft` | Draft release |
+| `--force-tag` | Recreate tag |
 | `--dry-run` | Print steps only |
 
-### What the script does
+### Verify update flow
 
-1. Bumps `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`
-2. Runs `pnpm tauri build`
-3. Commits + tags `vX.Y.Z` on **snipshot-v2** and pushes
-4. Creates the GitHub Release on **snipshot-releases** and uploads NSIS/MSI
-5. Verifies the installer download URL returns HTTP 200
+1. Install an older release
+2. `pnpm release -- --bump patch --notes "Test update"`
+3. Launch the older app — banner offers **Update now**
+4. Or Settings → Updates → **Check**
+5. App downloads, installs, relaunches
 
 ## Alternative: GitHub Actions
 
-Secret on **private** repo `snipshot-v2`:
+Add secrets on private `snipshot-v2`:
 
 | Secret | Value |
 |--------|-------|
-| `RELEASES_GITHUB_TOKEN` | PAT with Contents: write on `snipshot-releases` |
+| `RELEASES_GITHUB_TOKEN` | PAT → snipshot-releases |
+| `TAURI_SIGNING_PRIVATE_KEY` | private key contents or path (for CI builds) |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | password or empty |
 
-Then:
-
-```bash
-git tag v1.0.1 && git push origin v1.0.1
-```
-
-Or **Actions → Release → Run workflow**. CI opens a **draft** release on the public repo.
+Tag push still works for drafts; prefer local `pnpm release` until CI signing is configured.
 
 ## Icons
 
 ```bash
 pnpm icons
 ```
-
-## Checklist
-
-- [ ] `RELEASES_GITHUB_TOKEN` in `.env` (local) and/or Actions secrets
-- [ ] Public `snipshot-releases` has a `main` branch
-- [ ] `pnpm release -- --bump patch --notes "…"`
-- [ ] Smoke-test the installer

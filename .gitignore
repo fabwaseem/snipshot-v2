@@ -15,6 +15,9 @@ dist-ssr
 .env.*
 !.env.example
 .release-staging/
+latest.json
+*.key
+*.key.pub
 
 # Editor directories and files
 .vscode/*
