@@ -50,7 +50,7 @@ export default function App() {
   const setScreenshot = useAppStore((s) => s.setScreenshot);
   const config = useAppStore((s) => s.config);
   const updateQuickSave = useAppStore((s) => s.updateQuickSave);
-  const resetEditor = useEditorStore((s) => s.resetEditor);
+  const adaptToImage = useEditorStore((s) => s.adaptToImage);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [overlayBoot] = useState<OverlayBoot>(() => parseOverlayBoot());
@@ -86,7 +86,7 @@ export default function App() {
     try {
       const shot = await importImageFromDialog();
       if (!shot) return;
-      useEditorStore.getState().resetEditor(shot);
+      useEditorStore.getState().adaptToImage(shot);
       setScreenshot(shot);
       notify.success("Image imported");
     } catch (e) {
@@ -155,7 +155,7 @@ export default function App() {
       });
       const onCaptureReady = await listen<CaptureResult>("capture-ready", (e) => {
         if (cancelled) return;
-        resetEditor(e.payload);
+        adaptToImage(e.payload);
         setScreenshot(e.payload);
         // Auto-copy silently — no clipboard toast.
         if (useAppStore.getState().config.export.autoCopyToClipboard) {
@@ -183,7 +183,7 @@ export default function App() {
     config.hotkeys,
     config.quickSave.folder,
     overlayBoot,
-    resetEditor,
+    adaptToImage,
     setScreenshot,
     startFullscreenOverlays,
     startRegionOverlays,

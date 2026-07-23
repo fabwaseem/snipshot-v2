@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 export function WindowPicker() {
   const setView = useAppStore((s) => s.setView);
   const setScreenshot = useAppStore((s) => s.setScreenshot);
-  const resetEditor = useEditorStore((s) => s.resetEditor);
+  const adaptToImage = useEditorStore((s) => s.adaptToImage);
   const [windows, setWindows] = useState<WindowInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [capturing, setCapturing] = useState<number | null>(null);
@@ -49,7 +49,7 @@ export function WindowPicker() {
           setTimeout(() => reject(new Error("Window capture timed out")), 8000),
         ),
       ]);
-      resetEditor(shot);
+      adaptToImage(shot);
       setScreenshot(shot);
       notify.success("Captured", "capture-ready");
     } catch (e) {
