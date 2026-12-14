@@ -11,8 +11,15 @@
 
 ---
 
-> **Source is private.** Public installers live at
-> [`github.com/fabwaseem/snipshot-releases`](https://github.com/fabwaseem/snipshot-releases/releases).
+**Download:** [latest Windows installer](https://github.com/fabwaseem/snipshot-releases/releases/latest) · **Website:** [snipshot-alpha.vercel.app](https://snipshot-alpha.vercel.app) · **Project page:** [fabwaseem.com/projects/snipshot](https://fabwaseem.com/projects/snipshot)
+
+This is the current Snipshot app (Tauri 2). The original Wails app lives in [fabwaseem/snipshot](https://github.com/fabwaseem/snipshot) and is legacy.
+
+## Related repositories
+
+- [snipshot-releases](https://github.com/fabwaseem/snipshot-releases): signed installers and the auto-update feed
+- [snipshot-landing](https://github.com/fabwaseem/snipshot-landing): the website
+- [snipshot](https://github.com/fabwaseem/snipshot): legacy v1 (Wails), archived for history
 
 ## Features
 
@@ -52,7 +59,7 @@ Writes Tauri platform icons under `src-tauri/icons/` plus `public/logo.svg` and 
 
 ## Releases
 
-Private source → signed public binaries + auto-update on [`snipshot-releases`](https://github.com/fabwaseem/snipshot-releases).  
+Signed binaries and the auto-update feed are published to [`snipshot-releases`](https://github.com/fabwaseem/snipshot-releases).  
 Full guide: [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ```bash
@@ -72,4 +79,6 @@ Updater endpoint:
 
 ## License
 
-Proprietary. All rights reserved.
+[MIT](LICENSE)
+
+Built by [Waseem Anjum](https://fabwaseem.com)

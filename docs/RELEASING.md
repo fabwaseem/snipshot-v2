@@ -1,10 +1,10 @@
 # Releasing Snipshot
 
-Snipshot keeps **source private** (`fabwaseem/snipshot-v2`) and publishes
+Snipshot keeps source in `fabwaseem/snipshot-v2` and publishes
 signed installers + updater manifests to **public** `fabwaseem/snipshot-releases`.
 
 ```
-snipshot-v2  (private)     →  pnpm release  (signed build + latest.json)
+snipshot-v2  (source)      →  pnpm release  (signed build + latest.json)
         │
         └── uploads to →  snipshot-releases  (public)
                               └── latest.json  ← app auto-update endpoint
@@ -80,7 +80,7 @@ This will:
 
 ## Alternative: GitHub Actions
 
-Add secrets on private `snipshot-v2`:
+Add secrets on `snipshot-v2`:
 
 | Secret | Value |
 |--------|-------|
